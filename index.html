@@ -57,10 +57,21 @@
       border: 1px solid #e2e8f0;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     }
+    @page {
+      size: 338.67mm 190.5mm;
+      margin: 0;
+    }
     @media print {
       .no-print { display: none !important; }
-      body { background: #ffffff; padding: 0; }
-      #infographic-poster { box-shadow: none !important; border: none !important; }
+      body { background: #ffffff; padding: 0; margin: 0; }
+      #infographic-poster {
+        box-shadow: none !important;
+        border: none !important;
+        width: 338.67mm !important;
+        height: 190.5mm !important;
+        max-width: none !important;
+        border-radius: 0 !important;
+      }
     }
   </style>
 </head>
@@ -90,7 +101,11 @@
         </button>
         <button id="btn-export-pdf" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs sm:text-sm transition cursor-pointer shadow-sm">
           <i data-lucide="file-text" class="w-4 h-4"></i>
-          <span id="export-pdf-label">บันทึกเป็น PDF</span>
+          <span id="export-pdf-label">PDF (16:9)</span>
+        </button>
+        <button id="btn-export-pdf-multi" type="button" title="ส่งออกหน้ารวม + รายวันทุกวันในรอบนี้เป็น PDF ขนาด 16:9 หลายหน้า" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs sm:text-sm transition cursor-pointer shadow-sm">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span id="export-pdf-multi-label">PDF หลายหน้า (16:9)</span>
         </button>
         <button id="btn-print" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs sm:text-sm border border-slate-700 transition cursor-pointer">
           <i data-lucide="printer" class="w-4 h-4"></i>
@@ -134,7 +149,7 @@
 
   <!-- Main Infographic Poster Canvas (Export Target) -->
   <main class="max-w-7xl mx-auto px-4 py-3">
-    <div id="infographic-poster" class="poster-bg rounded-2xl border border-slate-200 shadow-xl p-4 sm:p-6">
+    <div id="infographic-poster" class="poster-bg rounded-2xl border border-slate-200 shadow-xl p-4 sm:p-6 lg:aspect-[16/9] flex flex-col justify-between">
 
       <!-- Poster Header -->
       <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
@@ -1640,29 +1655,52 @@ function renderManageModal() {
   });
 }
 
-async function exportPosterPNG() {
-  const btn = document.getElementById('btn-export-png');
-  const label = document.getElementById('export-btn-label');
+async function capturePoster16x9Canvas() {
   const poster = document.getElementById('infographic-poster');
-  if (!window.html2canvas) {
-    showToast('ไม่พบไลบรารีสร้างภาพ กรุณาใช้ปุ่มพิมพ์ (Print -> Save as PDF)');
-    return;
-  }
-  btn.disabled = true;
-  label.textContent = 'กำลังสร้างภาพ...';
+  const prevStyle = poster.getAttribute('style') || '';
+  poster.style.width = '1440px';
+  poster.style.minWidth = '1440px';
+  poster.style.maxWidth = '1440px';
+  poster.style.height = '810px';
+  poster.style.minHeight = '810px';
+  if (donutChartInstance) donutChartInstance.resize();
+  if (trendChartInstance) trendChartInstance.resize();
+  await new Promise(r => setTimeout(r, 120));
   try {
-    const canvas = await window.html2canvas(poster, {
+    return await window.html2canvas(poster, {
       scale: 2,
       useCORS: true,
       backgroundColor: '#ffffff',
+      width: 1440,
+      height: 810,
+      windowWidth: 1440,
+      windowHeight: 810,
       logging: false
     });
+  } finally {
+    poster.setAttribute('style', prevStyle);
+    if (donutChartInstance) donutChartInstance.resize();
+    if (trendChartInstance) trendChartInstance.resize();
+  }
+}
+
+async function exportPosterPNG() {
+  const btn = document.getElementById('btn-export-png');
+  const label = document.getElementById('export-btn-label');
+  if (!window.html2canvas) {
+    showToast('ไม่พบไลบรารีสร้างภาพ กรุณาใช้ปุ่มพิมพ์');
+    return;
+  }
+  btn.disabled = true;
+  label.textContent = 'กำลังสร้างภาพ 16:9...';
+  try {
+    const canvas = await capturePoster16x9Canvas();
     const link = document.createElement('a');
     const safeName = document.getElementById('poster-date-range').textContent.replace(/\s+/g, '_');
-    link.download = `สรุปสถานการณ์_${state.mode}_${safeName}.png`;
+    link.download = `สรุปสถานการณ์_16x9_${state.mode}_${safeName}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
-    showToast('บันทึกภาพ PNG สำเร็จแล้ว');
+    showToast('บันทึกภาพ PNG (16:9) สำเร็จแล้ว');
   } catch (err) {
     showToast('สร้างภาพไม่สำเร็จ ลองใช้ปุ่มพิมพ์แทน');
   } finally {
@@ -1674,7 +1712,6 @@ async function exportPosterPNG() {
 async function exportPosterPDF() {
   const btn = document.getElementById('btn-export-pdf');
   const label = document.getElementById('export-pdf-label');
-  const poster = document.getElementById('infographic-poster');
   if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
     showToast('กำลังเปิดหน้าต่างพิมพ์เพื่อให้บันทึกเป็น PDF');
     window.print();
@@ -1683,35 +1720,76 @@ async function exportPosterPDF() {
   btn.disabled = true;
   label.textContent = 'กำลังสร้าง PDF...';
   try {
-    const canvas = await window.html2canvas(poster, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      logging: false
-    });
-    const imgData = canvas.toDataURL('image/png');
+    const canvas = await capturePoster16x9Canvas();
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
     const { jsPDF } = window.jspdf;
-    const orientation = canvas.width >= canvas.height ? 'landscape' : 'portrait';
-    const pdf = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 6;
-    const availW = pageW - margin * 2;
-    const availH = pageH - margin * 2;
-    const ratio = Math.min(availW / canvas.width, availH / canvas.height);
-    const drawW = canvas.width * ratio;
-    const drawH = canvas.height * ratio;
-    const x = (pageW - drawW) / 2;
-    const y = (pageH - drawH) / 2;
-    pdf.addImage(imgData, 'PNG', x, y, drawW, drawH, undefined, 'FAST');
+    const pageW = 338.67;
+    const pageH = 190.5;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [pageW, pageH] });
+    pdf.addImage(imgData, 'JPEG', 0, 0, pageW, pageH, undefined, 'FAST');
     const safeName = document.getElementById('poster-date-range').textContent.replace(/\s+/g, '_');
-    pdf.save(`สรุปสถานการณ์_${state.mode}_${safeName}.pdf`);
-    showToast('บันทึกไฟล์ PDF สำเร็จแล้ว');
+    pdf.save(`สรุปสถานการณ์_16x9_${state.mode}_${safeName}.pdf`);
+    showToast('บันทึกไฟล์ PDF (16:9) สำเร็จแล้ว');
   } catch (err) {
     showToast('สร้างไฟล์ PDF ไม่สำเร็จ ลองใช้ปุ่มพิมพ์แทน');
   } finally {
     btn.disabled = false;
-    label.textContent = 'บันทึกเป็น PDF';
+    label.textContent = 'PDF (16:9)';
+  }
+}
+
+async function exportMultiPagePDF() {
+  const btn = document.getElementById('btn-export-pdf-multi');
+  const label = document.getElementById('export-pdf-multi-label');
+  if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
+    showToast('ไม่พบไลบรารีสร้าง PDF');
+    return;
+  }
+  const period = syncPeriodSelector();
+  if (!period || !period.days || period.days.length === 0) return;
+
+  const origMode = state.mode;
+  const origPeriod = state.selectedPeriod;
+  const daysList = period.days.slice();
+  const safeName = document.getElementById('poster-date-range').textContent.replace(/\s+/g, '_');
+
+  btn.disabled = true;
+  try {
+    const { jsPDF } = window.jspdf;
+    const pageW = 338.67;
+    const pageH = 190.5;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [pageW, pageH] });
+
+    // Page 1: Current overview (if multi-day)
+    if (daysList.length > 1) {
+      label.textContent = `สร้างหน้า 1/${daysList.length + 1}...`;
+      const c1 = await capturePoster16x9Canvas();
+      pdf.addImage(c1.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pageW, pageH, undefined, 'FAST');
+    }
+
+    // Subsequent pages: each day in 16:9
+    for (let i = 0; i < daysList.length; i++) {
+      const pageNum = daysList.length > 1 ? i + 2 : 1;
+      const totalPages = daysList.length > 1 ? daysList.length + 1 : 1;
+      label.textContent = `สร้างหน้า ${pageNum}/${totalPages}...`;
+      if (daysList.length > 1 || i > 0) pdf.addPage([pageW, pageH], 'landscape');
+      state.mode = 'daily';
+      state.selectedPeriod = daysList[i].dateKey;
+      renderPoster();
+      const cDay = await capturePoster16x9Canvas();
+      pdf.addImage(cDay.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pageW, pageH, undefined, 'FAST');
+    }
+
+    pdf.save(`สรุปสถานการณ์_16x9_หลายหน้า_${safeName}.pdf`);
+    showToast(`บันทึก PDF 16:9 (${daysList.length > 1 ? daysList.length + 1 : 1} หน้า) สำเร็จแล้ว`);
+  } catch (err) {
+    showToast('สร้าง PDF หลายหน้าไม่สำเร็จ');
+  } finally {
+    state.mode = origMode;
+    state.selectedPeriod = origPeriod;
+    renderPoster();
+    btn.disabled = false;
+    label.textContent = 'PDF หลายหน้า (16:9)';
   }
 }
 
@@ -1882,6 +1960,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btn-export-png').addEventListener('click', exportPosterPNG);
   document.getElementById('btn-export-pdf').addEventListener('click', exportPosterPDF);
+  document.getElementById('btn-export-pdf-multi').addEventListener('click', exportMultiPagePDF);
   document.getElementById('btn-print').addEventListener('click', () => window.print());
 });
 </script>
