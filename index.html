@@ -190,13 +190,13 @@
           <div class="w-12 h-12 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0 shadow-sm">
             <i data-lucide="folder-kanban" class="w-6 h-6"></i>
           </div>
-          <div class="flex-1 min-w-0 text-center">
+          <div class="kpi-text-wrap flex-1 min-w-0 text-center pb-1">
             <div id="kpi1-label" class="text-xs sm:text-[13px] font-bold text-slate-700 leading-tight">ยอดรวมเคสไอดี</div>
             <div class="flex items-baseline justify-center gap-1.5 mt-0.5">
               <span id="kpi1-val" class="text-3xl sm:text-[34px] font-extrabold text-sky-600 leading-none tracking-tight">10,616</span>
               <span class="text-xs font-bold text-slate-700">เคสไอดี</span>
             </div>
-            <div id="kpi1-sub" class="text-[11px] text-slate-500 font-medium leading-tight mt-1">ส่งสอบสวน 9,441 เคส (88.9%)</div>
+            <div id="kpi1-sub" class="text-[11px] text-slate-500 font-medium leading-tight mt-0.5">ส่งสอบสวน 9,441 เคส (88.9%)</div>
           </div>
         </div>
 
@@ -205,13 +205,13 @@
           <div class="w-12 h-12 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center shrink-0 shadow-sm">
             <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
           </div>
-          <div class="flex-1 min-w-0 text-center">
+          <div class="kpi-text-wrap flex-1 min-w-0 text-center pb-1">
             <div id="kpi2-label" class="text-xs sm:text-[13px] font-bold text-slate-700 leading-tight">เฉลี่ยต่อวัน</div>
             <div class="flex items-baseline justify-center gap-1.5 mt-0.5">
               <span id="kpi2-val" class="text-3xl sm:text-[34px] font-extrabold text-slate-900 leading-none tracking-tight">817</span>
               <span id="kpi2-unit" class="text-xs font-bold text-slate-700">เคสไอดี / วัน</span>
             </div>
-            <div id="kpi2-sub" class="text-[11px] text-slate-500 font-medium leading-tight mt-1">ส่งสอบสวนเฉลี่ย 726 เคส/วัน</div>
+            <div id="kpi2-sub" class="text-[11px] text-slate-500 font-medium leading-tight mt-0.5">ส่งสอบสวนเฉลี่ย 726 เคส/วัน</div>
           </div>
         </div>
 
@@ -220,13 +220,13 @@
           <div class="w-12 h-12 rounded-xl bg-slate-800 text-white flex items-center justify-center shrink-0 shadow-sm">
             <i data-lucide="calendar-check-2" class="w-6 h-6"></i>
           </div>
-          <div class="flex-1 min-w-0 text-center">
+          <div class="kpi-text-wrap flex-1 min-w-0 text-center pb-1">
             <div id="kpi3-label" class="text-xs sm:text-[13px] font-bold text-slate-700 leading-tight">ยอดล่าสุด</div>
             <div class="flex items-baseline justify-center gap-1.5 mt-0.5">
               <span id="kpi3-val" class="text-3xl sm:text-[34px] font-extrabold text-slate-900 leading-none tracking-tight">925</span>
               <span class="text-xs font-bold text-slate-700">เคสไอดี</span>
             </div>
-            <div id="kpi3-sub" class="text-[11px] text-slate-500 font-medium leading-tight mt-1">หลอกขายสินค้าฯ อันดับ 1</div>
+            <div id="kpi3-sub" class="text-[11px] text-slate-500 font-medium leading-tight mt-0.5">หลอกขายสินค้าฯ อันดับ 1</div>
           </div>
         </div>
 
@@ -235,12 +235,12 @@
           <div id="kpi4-icon-wrap" class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 shadow-sm">
             <i data-lucide="trending-up" class="w-6 h-6"></i>
           </div>
-          <div class="flex-1 min-w-0 text-center">
+          <div class="kpi-text-wrap flex-1 min-w-0 text-center pb-1">
             <div id="kpi4-label" class="text-xs sm:text-[13px] font-bold text-slate-700 leading-tight">วันล่าสุดเทียบค่าเฉลี่ย</div>
             <div class="flex items-baseline justify-center gap-1.5 mt-0.5">
               <span id="kpi4-val" class="text-3xl sm:text-[34px] font-extrabold text-rose-600 leading-none tracking-tight">+13.3%</span>
             </div>
-            <div id="kpi4-sub" class="text-[11px] text-slate-500 font-medium leading-tight mt-1">เทียบค่าเฉลี่ยช่วงเดียวกัน</div>
+            <div id="kpi4-sub" class="text-[11px] text-slate-500 font-medium leading-tight mt-0.5">เทียบค่าเฉลี่ยช่วงเดียวกัน</div>
           </div>
         </div>
       </div>
@@ -430,8 +430,8 @@
 
   <!-- Modal: Change Category Thumbnail -->
   <div id="thumb-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
         <div>
           <h3 class="text-sm sm:text-base font-bold text-slate-900">เปลี่ยนภาพประกอบหมวดหมู่</h3>
           <p id="thumb-modal-cat" class="text-xs text-slate-500"></p>
@@ -440,20 +440,26 @@
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div class="p-5 space-y-4">
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
         <div>
-          <div class="text-xs font-bold text-slate-700 mb-2">เลือกจากภาพ/ไอคอนสำเร็จรูป</div>
+          <div class="text-xs font-bold text-slate-700 mb-2">เลือกจากภาพ/ไอคอนสำเร็จรูป (คลิกเพื่อใช้งาน)</div>
           <div id="thumb-preset-grid" class="grid grid-cols-3 gap-2.5"></div>
         </div>
-        <div class="border-t border-slate-200 pt-3 flex flex-wrap items-center justify-between gap-2">
-          <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold border border-sky-200 cursor-pointer">
-            <i data-lucide="upload" class="w-4 h-4"></i>
-            <span>อัปโหลดรูปจากเครื่อง</span>
-            <input id="thumb-file-input" type="file" accept="image/*" class="hidden" />
-          </label>
-          <button id="btn-reset-thumb" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
-            ใช้ค่าอัตโนมัติตามเนื้อหา
-          </button>
+        <div class="border-t border-slate-200 pt-3.5 space-y-2.5">
+          <div class="text-xs font-bold text-slate-700">เพิ่มภาพใหม่เข้าตารางตัวเลือก</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="custom-preset-name" type="text" placeholder="ตั้งชื่อภาพ (เช่น รถยนต์, บัตรคอนเสิร์ต)" class="flex-1 min-w-[160px] text-xs px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer shadow-xs shrink-0">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span>อัปโหลดเพิ่มเข้าตาราง</span>
+              <input id="thumb-file-input" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+          <div class="flex justify-end">
+            <button id="btn-reset-thumb" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+              รีเซ็ตหมวดนี้เป็นค่าอัตโนมัติตามเนื้อหา
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -847,11 +853,50 @@ function saveCustomThumbs() {
   try { localStorage.setItem(CUSTOM_THUMBS_KEY, JSON.stringify(customThumbs)); } catch (e) {}
 }
 
+const CUSTOM_PRESETS_KEY = 'aoc_custom_presets_v1';
+let customPresets = [];
+try {
+  const savedPresets = localStorage.getItem(CUSTOM_PRESETS_KEY);
+  if (savedPresets) customPresets = JSON.parse(savedPresets) || [];
+} catch (e) {}
+
+function saveCustomPresets() {
+  try { localStorage.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(customPresets)); } catch (e) {}
+}
+
+function getAllPresets() {
+  return [...VISUAL_PRESETS, ...customPresets];
+}
+
+function compressImageFile(file, maxW = 360, maxH = 220) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width, maxH / img.height);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const cvs = document.createElement('canvas');
+        cvs.width = w;
+        cvs.height = h;
+        const ctx = cvs.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(cvs.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function pickSmartVisual(caseText, catKey) {
   if (customThumbs[catKey]) {
     const ct = customThumbs[catKey];
     if (ct.type === 'custom_img') return { type: 'img', src: ct.src, label: 'ภาพที่เลือกเอง' };
-    const found = VISUAL_PRESETS.find(p => p.id === ct.presetId);
+    const found = getAllPresets().find(p => p.id === ct.presetId);
     if (found) return found;
   }
   const t = (caseText || '').toLowerCase();
@@ -1729,6 +1774,10 @@ async function capturePoster16x9Canvas() {
           box.style.paddingTop = '5px';
           box.style.paddingBottom = '10px';
         });
+        clonedDoc.querySelectorAll('.kpi-text-wrap').forEach(wrap => {
+          wrap.style.paddingTop = '0px';
+          wrap.style.paddingBottom = '8px';
+        });
       }
     });
   } finally {
@@ -1848,28 +1897,113 @@ async function exportMultiPagePDF() {
 }
 
 let activeThumbCatKey = null;
-function openThumbModal(catKey, catTitle) {
-  activeThumbCatKey = catKey;
-  document.getElementById('thumb-modal-cat').textContent = `หมวด: ${catTitle}`;
+let activeThumbCatTitle = '';
+let editingPresetId = null;
+
+function renderThumbPresetGrid() {
   const grid = document.getElementById('thumb-preset-grid');
   grid.innerHTML = '';
-  for (const preset of VISUAL_PRESETS) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'flex flex-col items-center gap-1.5 p-2 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition cursor-pointer';
-    btn.innerHTML = `
-      <div class="w-full h-14 rounded-lg overflow-hidden border border-slate-200">${renderVisualThumbHTML(preset, preset.label)}</div>
-      <span class="text-[11px] font-semibold text-slate-700 truncate w-full text-center">${preset.label}</span>
-    `;
-    btn.addEventListener('click', () => {
+  for (const preset of getAllPresets()) {
+    const isUser = preset.isUser === true;
+    const card = document.createElement('div');
+    card.className = 'relative flex flex-col items-center gap-1.5 p-2 rounded-xl border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 transition cursor-pointer group';
+
+    const thumbWrap = document.createElement('div');
+    thumbWrap.className = 'w-full h-14 rounded-lg overflow-hidden border border-slate-200';
+    thumbWrap.innerHTML = renderVisualThumbHTML(preset, preset.label);
+    card.appendChild(thumbWrap);
+
+    if (isUser && editingPresetId === preset.id) {
+      const editRow = document.createElement('div');
+      editRow.className = 'flex items-center gap-1 w-full';
+      editRow.addEventListener('click', (e) => e.stopPropagation());
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.value = preset.label;
+      inp.className = 'flex-1 min-w-0 text-[11px] px-1.5 py-0.5 rounded border border-sky-400 focus:outline-none';
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold cursor-pointer';
+      saveBtn.textContent = 'บันทึก';
+      const commitRename = () => {
+        const newName = inp.value.trim();
+        if (newName) {
+          preset.label = newName;
+          saveCustomPresets();
+        }
+        editingPresetId = null;
+        renderThumbPresetGrid();
+      };
+      saveBtn.addEventListener('click', commitRename);
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') commitRename(); });
+      editRow.appendChild(inp);
+      editRow.appendChild(saveBtn);
+      card.appendChild(editRow);
+      setTimeout(() => inp.focus(), 20);
+    } else {
+      const lbl = document.createElement('span');
+      lbl.className = 'text-[11px] font-semibold text-slate-700 truncate w-full text-center';
+      lbl.textContent = preset.label;
+      card.appendChild(lbl);
+    }
+
+    if (isUser) {
+      const actions = document.createElement('div');
+      actions.className = 'absolute top-1 right-1 flex items-center gap-1';
+      const renameBtn = document.createElement('button');
+      renameBtn.type = 'button';
+      renameBtn.title = 'แก้ชื่อภาพ';
+      renameBtn.className = 'w-5 h-5 rounded-md bg-white/90 hover:bg-sky-600 text-slate-700 hover:text-white border border-slate-200 flex items-center justify-center shadow-xs cursor-pointer';
+      renameBtn.innerHTML = '<i data-lucide="pencil" class="w-3 h-3"></i>';
+      renameBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        editingPresetId = preset.id;
+        renderThumbPresetGrid();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.title = 'ลบภาพนี้';
+      delBtn.className = 'w-5 h-5 rounded-md bg-white/90 hover:bg-rose-600 text-rose-600 hover:text-white border border-slate-200 flex items-center justify-center shadow-xs cursor-pointer';
+      delBtn.innerHTML = '<i data-lucide="trash-2" class="w-3 h-3"></i>';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        customPresets = customPresets.filter(p => p.id !== preset.id);
+        saveCustomPresets();
+        for (const k of Object.keys(customThumbs)) {
+          if (customThumbs[k]?.presetId === preset.id) delete customThumbs[k];
+        }
+        saveCustomThumbs();
+        renderThumbPresetGrid();
+        renderPoster();
+        showToast('ลบภาพออกจากคลังแล้ว');
+      });
+
+      actions.appendChild(renameBtn);
+      actions.appendChild(delBtn);
+      card.appendChild(actions);
+    }
+
+    card.addEventListener('click', () => {
+      if (editingPresetId === preset.id) return;
       customThumbs[activeThumbCatKey] = { type: 'preset', presetId: preset.id };
       saveCustomThumbs();
       closeThumbModal();
       renderPoster();
       showToast('เปลี่ยนภาพประกอบแล้ว');
     });
-    grid.appendChild(btn);
+
+    grid.appendChild(card);
   }
+  if (window.lucide) lucide.createIcons();
+}
+
+function openThumbModal(catKey, catTitle) {
+  activeThumbCatKey = catKey;
+  activeThumbCatTitle = catTitle;
+  editingPresetId = null;
+  document.getElementById('thumb-modal-cat').textContent = `หมวด: ${catTitle}`;
+  renderThumbPresetGrid();
   const modal = document.getElementById('thumb-modal');
   modal.classList.remove('hidden');
   modal.classList.add('flex');
@@ -1997,18 +2131,31 @@ document.addEventListener('DOMContentLoaded', () => {
     renderPoster();
     showToast('กลับไปใช้ภาพอัตโนมัติตามเนื้อหาแล้ว');
   });
-  document.getElementById('thumb-file-input').addEventListener('change', (e) => {
+  document.getElementById('thumb-file-input').addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file || !activeThumbCatKey) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      customThumbs[activeThumbCatKey] = { type: 'custom_img', src: reader.result };
+    try {
+      const dataUrl = await compressImageFile(file);
+      const nameInput = document.getElementById('custom-preset-name');
+      const rawName = nameInput.value.trim() || file.name.replace(/\.[^.]+$/, '') || 'ภาพที่เพิ่มเอง';
+      const newPreset = {
+        id: 'user_' + Date.now(),
+        label: rawName,
+        type: 'img',
+        src: dataUrl,
+        isUser: true
+      };
+      customPresets.push(newPreset);
+      saveCustomPresets();
+      customThumbs[activeThumbCatKey] = { type: 'preset', presetId: newPreset.id };
       saveCustomThumbs();
-      closeThumbModal();
+      nameInput.value = '';
+      renderThumbPresetGrid();
       renderPoster();
-      showToast('อัปโหลดและเปลี่ยนภาพประกอบแล้ว');
-    };
-    reader.readAsDataURL(file);
+      showToast(`เพิ่ม "${rawName}" เข้าตารางและใช้งานแล้ว`);
+    } catch (err) {
+      showToast('ไม่สามารถอ่านไฟล์รูปภาพได้');
+    }
     e.target.value = '';
   });
 
