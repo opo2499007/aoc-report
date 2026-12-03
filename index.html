@@ -1379,7 +1379,7 @@ function renderPoster() {
           <p class="text-xs text-slate-600 leading-relaxed mt-0.5">${summaryText}</p>
         </div>
       </div>
-      <div class="sm:w-44 shrink-0 rounded-xl bg-rose-50 border border-rose-100 px-3 py-2 text-right">
+      <div class="dmg-pill-box sm:w-44 shrink-0 rounded-xl bg-rose-50 border border-rose-100 px-3 py-2 flex flex-col items-center justify-center text-center">
         <div class="text-[10px] font-semibold text-rose-500 leading-normal">${state.dmgMode === 'max' ? 'เสียหายสูงสุด' : 'รวมกรณีตัวอย่าง'}</div>
         <div class="text-sm sm:text-base font-extrabold text-rose-600 leading-normal">${formatBaht(displayAmt)}</div>
       </div>
@@ -1725,6 +1725,10 @@ async function capturePoster16x9Canvas() {
         if (sub) {
           sub.style.paddingBottom = '6px';
         }
+        clonedDoc.querySelectorAll('.dmg-pill-box').forEach(box => {
+          box.style.paddingTop = '5px';
+          box.style.paddingBottom = '10px';
+        });
       }
     });
   } finally {
