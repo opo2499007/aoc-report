@@ -397,6 +397,26 @@
 
             <!-- Tab 2: Portal Statistics Form -->
             <div id="tab-panel-stats" class="hidden space-y-4 text-xs">
+              <!-- Auto-Import from stat.thaipoliceonline.go.th -->
+              <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="text-xs font-bold text-emerald-900">ดึงตัวเลขจากหน้า stat.thaipoliceonline.go.th อัตโนมัติ</h4>
+                    <p class="text-[11px] text-emerald-700">เปิดหน้าเว็บสถิติแล้วกด <b>Ctrl+A</b> → <b>Ctrl+C</b> มาวางในช่องนี้ หรือใช้ปุ่ม Bookmarklet 1-คลิก</p>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <a id="bookmarklet-link" href="#" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold cursor-grab" title="ลากปุ่มนี้ไปวางบนแถบ Bookmark ของเบราว์เซอร์">
+                      <i data-lucide="bookmark" class="w-3 h-3"></i>
+                      <span>ดึงข้อมูล AOC (ลากไป Bookmark)</span>
+                    </a>
+                    <button id="btn-parse-portal" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer shadow-xs">
+                      <i data-lucide="wand-2" class="w-3 h-3"></i>
+                      <span>ดึงตัวเลขลงฟอร์ม</span>
+                    </button>
+                  </div>
+                </div>
+                <textarea id="raw-portal-input" rows="3" class="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="วางข้อความที่คัดลอกทั้งหน้า (Ctrl+A → Ctrl+C) จาก https://stat.thaipoliceonline.go.th/ ที่นี่..."></textarea>
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label class="block font-bold text-slate-700 mb-1">วันที่ (เต็ม)</label>
@@ -925,6 +945,160 @@ function addPortalPreviewFiles(files) {
   });
 }
 
+
+const THAI_MONTH_FULL = {
+  'ม.ค.': 'มกราคม', 'ก.พ.': 'กุมภาพันธ์', 'มี.ค.': 'มีนาคม', 'เม.ย.': 'เมษายน',
+  'พ.ค.': 'พฤษภาคม', 'มิ.ย.': 'มิถุนายน', 'ก.ค.': 'กรกฎาคม', 'ส.ค.': 'สิงหาคม',
+  'ก.ย.': 'กันยายน', 'ต.ค.': 'ตุลาคม', 'พ.ย.': 'พฤศจิกายน', 'ธ.ค.': 'ธันวาคม'
+};
+
+function parsePortalPageText(rawText, targetState) {
+  const s = cloneState(targetState);
+  const text = rawText.replace(/\r/g, '');
+  let matchedCount = 0;
+
+  // Date
+  const dateM = text.match(/วันที่\s+(\d{1,2})\s+([ก-ฮ.]+)\s+(\d{4})/);
+  if (dateM) {
+    s.dateShort = `${dateM[1]} ${dateM[2]} ${dateM[3]}`;
+    s.dateFull = `${dateM[1]} ${THAI_MONTH_FULL[dateM[2]] || dateM[2]} ${dateM[3]}`;
+    matchedCount++;
+  }
+
+  // Total cases
+  const casesM = text.match(/จำนวนคดี[^\n]*\n+\s*([\d,]+)\s*\n+\s*([▲▼]\s*[\d.]+%)\s*เทียบวันก่อนหน้า\s*\n+\s*ก่อนหน้า\s*([\d,]+)\s*เรื่อง/);
+  if (casesM) {
+    s.kpi.totalCases = parseInt(casesM[1].replace(/,/g, ''), 10) || s.kpi.totalCases;
+    s.kpi.totalDelta = casesM[2].replace(/\s+/g, ' ').trim();
+    s.kpi.prevCases = casesM[3];
+    matchedCount++;
+  }
+
+  // Total damage
+  const dmgM = text.match(/มูลค่าความเสียหาย\s*\n+\s*([\d.,]+)\s*ล้านบาท\s*\n+\s*([▲▼]\s*[\d.]+%)\s*เทียบวันก่อนหน้า\s*\n+\s*ก่อนหน้า\s*([\d.,]+)\s*ล้านบาท/);
+  if (dmgM) {
+    s.kpi.damageVal = dmgM[1];
+    s.kpi.damageDelta = dmgM[2].replace(/\s+/g, ' ').trim();
+    s.kpi.prevDamage = dmgM[3];
+    matchedCount++;
+  }
+
+  // 14-day average
+  const avg14M = text.match(/เทียบค่าเฉลี่ยรายวัน 14 วันก่อนหน้า\s*\n+\s*([▲▼])\s*([\d.]+%)\s*\n+\s*ค่าเฉลี่ย\s*([\d,]+)\s*เรื่อง\/วัน/);
+  if (avg14M) {
+    const sign = avg14M[1] === '▼' ? '-' : '+';
+    s.kpi.vs14dPct = `${sign}${avg14M[2]}`;
+    s.kpi.avg14dCases = avg14M[3];
+    matchedCount++;
+  }
+
+  // Avg per case
+  const avgCaseM = text.match(/ความเสียหายเฉลี่ยต่อเรื่อง\s*\n+\s*([\d,]+)\s*บาท/);
+  if (avgCaseM) {
+    s.kpi.avgPerCase = avgCaseM[1];
+    matchedCount++;
+  }
+
+  // Reporting channels
+  const aocM = text.match(/AOC\s+(\d+%)/);
+  const onlM = text.match(/Online\s+(\d+%)/);
+  const wlkM = text.match(/Walk-in\s+(\d+%)/);
+  if (aocM) {
+    s.kpi.aocPct = aocM[1];
+    if (onlM && wlkM) s.kpi.channelSub = `Online ${onlM[1]} · Walk-in ${wlkM[1]}`;
+    matchedCount++;
+  }
+
+  // Over 1M & 0-1M
+  const over1M = text.match(/คดีมูลค่าเกิน 1 ล้านบาท\s*\n+\s*([\d,]+)\s*เรื่อง\s*\n+\s*สัดส่วน\s*[\d.]+%\s*ของคดีทั้งหมด\s*·\s*([\d.,]+)\s*ล้านบาท/);
+  if (over1M) {
+    s.kpi.over1mVal = over1M[1];
+    s.kpi.over1mDmg = over1M[2];
+    matchedCount++;
+  }
+  const under1M = text.match(/คดีมูลค่า 0[–-]1 ล้านบาท\s*\n+\s*([\d,]+)\s*เรื่อง\s*\n+\s*สัดส่วน\s*[\d.]+%\s*ของคดีทั้งหมด\s*·\s*([\d.,]+)\s*ล้านบาท/);
+  if (under1M) {
+    s.kpi.under1mSub = `0–1 ล.: ${under1M[1]} เรื่อง (${under1M[2]} ล.)`;
+    matchedCount++;
+  }
+
+  // ICCS categories
+  const iccsPatterns = [
+    { idx: 0, re: /หลอกลวงด้านสินค้าและบริการ\s*\n+\s*([\d,]+)\s*\n+\s*([▲▼]\s*[\d.]+%)\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 1, re: /หลอกลวงด้านการจ้างงาน\s*\n+\s*([\d,]+)\s*\n+\s*([▲▼]\s*[\d.]+%)\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 2, re: /หลอกลวงเสนอผลประโยชน์อื่น\s*\n+\s*([\d,]+)\s*\n+\s*([▲▼]\s*[\d.]+%)\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 3, re: /หลอกลวงโดยการแอบอ้างบุคคลอื่น\s*\n+\s*([\d,]+)\s*\n+\s*([▲▼]\s*[\d.]+%)\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 4, re: /หลอกลวงด้านการเงินและการลงทุน\s*\n+\s*([\d,]+)\s*\n+\s*([▲▼]\s*[\d.]+%)\s*·\s*([\d.,]+)\s*ล้านบาท/ }
+  ];
+  for (const p of iccsPatterns) {
+    const m = text.match(p.re);
+    if (m) {
+      s.iccs[p.idx].count = parseInt(m[1].replace(/,/g, ''), 10) || 0;
+      s.iccs[p.idx].pct = m[2].replace(/\s+/g, ' ').trim();
+      s.iccs[p.idx].amt = `${m[3]} ล.`;
+      s.iccs[p.idx].up = m[2].includes('▲');
+      matchedCount++;
+    }
+  }
+  const otherM = text.match(/อื่น\s*ๆ\s*\(ไม่จัดประเภท\)\s*\n+\s*([\d,]+)\s*\n+\s*[▲▼]\s*[\d.]+%\s*·\s*([\d.,]+)\s*ล้านบาท/);
+  const techM = text.match(/การโจมตีทางเทคนิคเชิงรุก\s*\n+\s*([\d,]+)\s*\n+\s*[▲▼]\s*[\d.]+%\s*·\s*([\d.,]+)\s*ล้านบาท/);
+  if (otherM || techM) {
+    const c1 = otherM ? parseInt(otherM[1].replace(/,/g, ''), 10) : 0;
+    const c2 = techM ? parseInt(techM[1].replace(/,/g, ''), 10) : 0;
+    const a1 = otherM ? parseFloat(otherM[2].replace(/,/g, '')) : 0;
+    const a2 = techM ? parseFloat(techM[2].replace(/,/g, '')) : 0;
+    s.iccs[5].count = c1 + c2;
+    s.iccs[5].pct = `${c1}+${c2} เรื่อง`;
+    s.iccs[5].amt = `${(a1 + a2).toFixed(2)} ล.`;
+    matchedCount++;
+  }
+
+  // Gender
+  const femM = text.match(/หญิง\s*([\d.]+)%\s*\((\d+)\)/);
+  const maleM = text.match(/ชาย\s*([\d.]+)%\s*\((\d+)\)/);
+  if (femM) { s.demographics.femalePct = parseFloat(femM[1]); s.demographics.femaleCount = parseInt(femM[2], 10); matchedCount++; }
+  if (maleM) { s.demographics.malePct = parseFloat(maleM[1]); s.demographics.maleCount = parseInt(maleM[2], 10); matchedCount++; }
+
+  // Ages
+  const ageRes = [
+    /<18\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
+    /18[–-]25\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
+    /26[–-]30\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
+    /31[–-]40\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
+    /41[–-]50\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
+    /51[–-]60\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
+    /61\+\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/
+  ];
+  ageRes.forEach((re, idx) => {
+    const m = text.match(re);
+    if (m) {
+      s.ages[idx].count = parseInt(m[1], 10);
+      s.ages[idx].pct = parseFloat(m[2]);
+      matchedCount++;
+    }
+  });
+
+  // Channels
+  const chPatterns = [
+    { idx: 0, re: /Facebook\s*\n+\s*([\d,]+)\s*\n+\s*[▲▼]\s*[\d.]+%\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 1, re: /LINE\s*\n+\s*([\d,]+)\s*\n+\s*[▲▼]\s*[\d.]+%\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 2, re: /Tik[Tt]ok\s*\n+\s*([\d,]+)\s*\n+\s*[▲▼]\s*[\d.]+%\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 3, re: /อื่นๆ\s*\n+\s*([\d,]+)\s*\n+\s*[▲▼]\s*[\d.]+%\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 4, re: /โทรศัพท์\s*\n+\s*([\d,]+)\s*\n+\s*[▲▼]\s*[\d.]+%\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 5, re: /Instagram\s*\n+\s*([\d,]+)\s*\n+\s*[▲▼]\s*[\d.]+%\s*·\s*([\d.,]+)\s*ล้านบาท/ },
+    { idx: 6, re: /Website\s*\n+\s*([\d,]+)\s*\n+\s*[▲▼]\s*[\d.]+%\s*·\s*([\d.,]+)\s*ล้านบาท/ }
+  ];
+  for (const p of chPatterns) {
+    const m = text.match(p.re);
+    if (m) {
+      s.channels[p.idx].count = `${m[1]} (${m[2]} ล.)`;
+      matchedCount++;
+    }
+  }
+
+  return { state: s, matchedCount };
+}
+
 function showToast(msg) {
   const t = document.getElementById('toast');
   document.getElementById('toast-msg').textContent = msg;
@@ -982,7 +1156,48 @@ async function capture16x9() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Auto-load from #portal= hash if launched via Bookmarklet
+  if (window.location.hash && window.location.hash.startsWith('#portal=')) {
+    try {
+      const encoded = window.location.hash.slice('#portal='.length);
+      const rawPortal = decodeURIComponent(escape(atob(encoded)));
+      const res = parsePortalPageText(rawPortal, REPORT_STATE);
+      if (res.matchedCount > 0) {
+        REPORT_STATE = res.state;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        setTimeout(() => showToast(`ดึงข้อมูลจากหน้า Portal สำเร็จ (${res.matchedCount} รายการ)`), 300);
+      }
+    } catch (e) {}
+  }
+
   renderAll();
+
+  // Setup Bookmarklet href pointing to current hosted URL
+  const bmLink = document.getElementById('bookmarklet-link');
+  if (bmLink) {
+    const targetUrl = window.location.href.split('#')[0];
+    const bmCode = `javascript:(function(){var t=document.body.innerText||'';var e=btoa(unescape(encodeURIComponent(t)));window.open('${targetUrl}#portal='+e,'_blank');})();`;
+    bmLink.setAttribute('href', bmCode);
+    bmLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      showToast('ให้ลากปุ่มนี้ไปวางบนแถบ Bookmark ของเบราว์เซอร์ แล้วกดคลิกเมื่อเปิดหน้า stat.thaipoliceonline.go.th ครับ');
+    });
+  }
+
+  // Parse pasted full-page Portal text
+  const btnParsePortal = document.getElementById('btn-parse-portal');
+  if (btnParsePortal) {
+    btnParsePortal.addEventListener('click', () => {
+      const raw = document.getElementById('raw-portal-input').value.trim();
+      if (!raw) { showToast('กรุณาวางข้อความที่คัดลอกจากหน้า stat.thaipoliceonline.go.th ก่อนครับ'); return; }
+      collectDraftFromForms();
+      const res = parsePortalPageText(raw, DRAFT_STATE);
+      DRAFT_STATE = res.state;
+      populateModalForms();
+      showToast(res.matchedCount > 0 ? `ดึงตัวเลขลงฟอร์มแล้ว ${res.matchedCount} ส่วน` : 'ไม่พบตัวเลขที่ตรงรูปแบบ ลองคัดลอกทั้งหน้า (Ctrl+A → Ctrl+C) อีกครั้งครับ');
+    });
+  }
 
   const modal = document.getElementById('modal-input');
   const openModal = () => {
