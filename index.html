@@ -1268,7 +1268,7 @@ function parsePortalPageText(rawText, targetState) {
   }
 
   // Date or date range
-  const rangeM = text.match(/(\d{1,2}\s*(?:[ก-ฮ.]+\s*)?[–-]\s*\d{1,2}\s+[ก-ฮ.]+\s+\d{4})/);
+  const rangeM = text.match(/(\d{1,2}\s*(?:[ก-ฮ.]+\s*(?:\d{4}\s*)?)?[–-]\s*\d{1,2}\s+[ก-ฮ.]+\s+\d{4})/);
   const dateM = text.match(/วันที่\s+(\d{1,2})\s+([ก-ฮ.]+)\s+(\d{4})/);
   if (rangeM) {
     s.dateShort = rangeM[1].replace(/\s+/g, ' ').trim();
@@ -1391,21 +1391,26 @@ function parsePortalPageText(rawText, targetState) {
   if (femM) { s.demographics.femalePct = parseFloat(femM[1]); s.demographics.femaleCount = parseInt(femM[2].replace(/,/g, ''), 10); matchedCount++; }
   if (maleM) { s.demographics.malePct = parseFloat(maleM[1]); s.demographics.maleCount = parseInt(maleM[2].replace(/,/g, ''), 10); matchedCount++; }
 
-  // Ages (supports commas in counts like 2,185)
-  const ageRes = [
-    /<18\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
-    /18[–-]25\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
-    /26[–-]30\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
-    /31[–-]40\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
-    /41[–-]50\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
-    /51[–-]60\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
-    /61\+\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/
+  // Ages (supports spaces around < or -, commas in counts, optional คน, and either count(pct%) or pct%(count))
+  const ageLabelRes = [
+    /<\s*18\s*ปี/,
+    /18\s*[–-]\s*25\s*ปี/,
+    /26\s*[–-]\s*30\s*ปี/,
+    /31\s*[–-]\s*40\s*ปี/,
+    /41\s*[–-]\s*50\s*ปี/,
+    /51\s*[–-]\s*60\s*ปี/,
+    /(?:61\s*\+|60\s*\+|มากกว่า\s*60)\s*ปี/
   ];
-  ageRes.forEach((re, idx) => {
-    const m = text.match(re);
-    if (m) {
-      s.ages[idx].count = parseInt(m[1].replace(/,/g, ''), 10);
-      s.ages[idx].pct = parseFloat(m[2]);
+  ageLabelRes.forEach((lblRe, idx) => {
+    const m1 = text.match(new RegExp(lblRe.source + '[\\s\\S]{0,40}?([\\d,]+)(?:\\s*คน)?[\\s\\(]+([\\d.]+)%'));
+    const m2 = text.match(new RegExp(lblRe.source + '[\\s\\S]{0,40}?([\\d.]+)%[\\s\\(]+([\\d,]+)(?:\\s*คน)?'));
+    if (m1) {
+      s.ages[idx].count = parseInt(m1[1].replace(/,/g, ''), 10);
+      s.ages[idx].pct = parseFloat(m1[2]);
+      matchedCount++;
+    } else if (m2) {
+      s.ages[idx].pct = parseFloat(m2[1]);
+      s.ages[idx].count = parseInt(m2[2].replace(/,/g, ''), 10);
       matchedCount++;
     }
   });
