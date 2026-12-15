@@ -791,6 +791,31 @@ function buildCumulativeFromHistory(mode) {
     pct: Number(((ageSums[idx] / ageTotal) * 100).toFixed(1))
   }));
 
+  base.notable = base.notable.map((cat, idx) => {
+    let totalNotableCount = 0;
+    let bestDmg = 0;
+    let bestDmgStr = cat.maxDmg;
+    let bestSummary = cat.summary;
+    slice.forEach(day => {
+      const n = day.notable?.[idx];
+      if (!n) return;
+      const cntM = String(n.casesLabel || '').match(/(\d+)/);
+      if (cntM) totalNotableCount += parseInt(cntM[1], 10);
+      const dVal = parseNum(n.maxDmg);
+      if (dVal > bestDmg) {
+        bestDmg = dVal;
+        bestDmgStr = n.maxDmg;
+        bestSummary = n.summary;
+      }
+    });
+    return {
+      ...cat,
+      casesLabel: totalNotableCount > 0 ? `${totalNotableCount} กรณีเด่น` : cat.casesLabel,
+      maxDmg: bestDmgStr,
+      summary: bestSummary
+    };
+  });
+
   return base;
 }
 
@@ -952,13 +977,23 @@ function renderAll() {
   if (window.lucide) lucide.createIcons();
 }
 
+function extractMaxBaht(str) {
+  let maxVal = 0;
+  const matches = String(str || '').matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(?:บาท|บ\.)/g);
+  for (const m of matches) {
+    const val = parseFloat(m[1].replace(/,/g, ''));
+    if (!isNaN(val) && val > maxVal) maxVal = val;
+  }
+  return maxVal;
+}
+
 function summarizeCaseText(raw) {
   let clean = raw.replace(/^[-•\s]+/, '').replace(/ช่องทางติดต่อคนร้าย.*$/gm, '').replace(/\s+/g, ' ').trim();
-  const dmgMatch = clean.match(/(?:ความเสียหาย|เสียหาย)\s*([\d,]+(?:\.\d+)?)\s*บาท/);
-  if (clean.length > 105) {
-    clean = clean.slice(0, 102).trim() + '...';
-    if (dmgMatch && !clean.includes(dmgMatch[1])) {
-      clean += ` (${dmgMatch[1]} บ.)`;
+  const dmg = extractMaxBaht(clean);
+  if (clean.length > 98) {
+    clean = clean.slice(0, 95).trim() + '...';
+    if (dmg > 0 && !clean.includes(dmg.toLocaleString('en-US'))) {
+      clean += ` (${dmg.toLocaleString('en-US')} บ.)`;
     }
   }
   return clean;
@@ -1003,15 +1038,11 @@ function parseNotableText(rawText) {
 
   return buckets.map((b, idx) => {
     if (b.cases.length === 0) return cloneState(DRAFT_STATE.notable[idx]);
-    let maxVal = 0;
-    const allText = b.cases.join(' ');
-    const matches = allText.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*บาท/g);
-    for (const m of matches) {
-      const val = parseFloat(m[1].replace(/,/g, ''));
-      if (!isNaN(val) && val > maxVal) maxVal = val;
-    }
+    const scored = b.cases.map(c => ({ text: c, dmg: extractMaxBaht(c) }));
+    scored.sort((a, z) => z.dmg - a.dmg);
+    const maxVal = scored[0]?.dmg || 0;
     const maxDmg = maxVal > 0 ? `${maxVal.toLocaleString('en-US')} บาท` : 'ไม่ระบุยอด';
-    const summaryParts = b.cases.slice(0, 3).map(summarizeCaseText);
+    const summaryParts = scored.slice(0, 3).map(item => summarizeCaseText(item.text));
     return {
       title: b.title,
       casesLabel: `${b.cases.length} กรณีเด่น`,
