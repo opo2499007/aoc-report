@@ -89,6 +89,12 @@
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <div id="toolbar-period-group" class="inline-flex items-center bg-slate-800 border border-slate-700 rounded-lg p-0.5 text-[11px] font-semibold">
+          <button type="button" data-period="daily" class="period-btn px-2.5 py-1.5 rounded-md bg-sky-500 text-white transition cursor-pointer">ประจำวัน</button>
+          <button type="button" data-period="7d" class="period-btn px-2.5 py-1.5 rounded-md text-slate-300 hover:text-white transition cursor-pointer">7 วัน</button>
+          <button type="button" data-period="14d" class="period-btn px-2.5 py-1.5 rounded-md text-slate-300 hover:text-white transition cursor-pointer">14 วัน</button>
+          <button type="button" data-period="custom" class="period-btn px-2.5 py-1.5 rounded-md text-slate-300 hover:text-white transition cursor-pointer">กำหนดเอง</button>
+        </div>
         <button id="btn-open-input" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer shadow-sm">
           <i data-lucide="file-plus-2" class="w-4 h-4"></i>
           <span>ป้อนข้อมูลประจำวัน</span>
@@ -138,7 +144,7 @@
             <i data-lucide="calendar-days" class="w-4 h-4 text-white"></i>
           </div>
           <div>
-            <div class="text-[10px] font-medium text-sky-100 leading-none mb-0.5">ข้อมูลสถิติประจำวันที่</div>
+            <div id="poster-date-header-label" class="text-[10px] font-medium text-sky-100 leading-none mb-0.5">ข้อมูลสถิติประจำวันที่</div>
             <div id="poster-date-full" class="text-sm sm:text-base font-extrabold leading-tight">10 ธันวาคม 2569</div>
           </div>
         </div>
@@ -236,7 +242,7 @@
                 </span>
                 <h3 id="iccs-header-title" class="text-xs sm:text-[14px] font-bold leading-tight pb-0.5">ประเภทคดี ICCS (763 เรื่อง)</h3>
               </div>
-              <span class="text-[10px] text-sky-100">เทียบวันก่อน · มูลค่า</span>
+              <span id="iccs-compare-label" class="text-[10px] text-sky-100">เทียบวันก่อน · มูลค่า</span>
             </div>
             <div class="px-3 py-2 space-y-1 text-[11px]" id="iccs-list">
               <!-- Rendered by JS -->
@@ -417,9 +423,22 @@
                 </div>
                 <textarea id="raw-portal-input" rows="3" class="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="วางข้อความที่คัดลอกทั้งหน้า (Ctrl+A → Ctrl+C) จาก https://stat.thaipoliceonline.go.th/ ที่นี่..."></textarea>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                 <div>
-                  <label class="block font-bold text-slate-700 mb-1">วันที่ (เต็ม)</label>
+                  <label class="block font-bold text-slate-700 mb-1">ห้วงเวลา</label>
+                  <select id="inp-period-mode" class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5">
+                    <option value="daily">ประจำวัน</option>
+                    <option value="7d">ย้อนหลัง 7 วัน</option>
+                    <option value="14d">ย้อนหลัง 14 วัน</option>
+                    <option value="custom">กำหนดเอง / รายเดือน</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">หัวข้อกรอบวันที่</label>
+                  <input id="inp-date-header-label" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" placeholder="เช่น ข้อมูลสถิติประจำวันที่" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">วันที่ / ช่วงวันที่ (เต็ม)</label>
                   <input id="inp-date-full" type="text" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
                 </div>
                 <div>
@@ -498,6 +517,8 @@
     </div>
   </div>
 
+  <input id="direct-thumb-file-input" type="file" accept="image/*" class="hidden" />
+
   <!-- Toast -->
   <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden items-center gap-2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
@@ -508,6 +529,8 @@
 const STORAGE_KEY = 'aoc_portal_daily_16x9_v1';
 
 const DEFAULT_STATE = {
+  periodMode: 'daily',
+  dateHeaderLabel: 'ข้อมูลสถิติประจำวันที่',
   dateFull: '10 ธันวาคม 2569',
   dateShort: '10 ธ.ค. 2569',
   badgeType: 'รายงานข้อมูลประจำวัน',
@@ -620,20 +643,31 @@ function escapeHtml(str) {
 
 function renderAll() {
   const s = REPORT_STATE;
-  document.getElementById('toolbar-subtitle').textContent = `ข้อมูลประจำวันที่ ${s.dateFull} · กดป้อนข้อมูลประจำวัน หรือส่งออก PNG / PDF (16:9)`;
+  const pMode = s.periodMode || 'daily';
+  const hdrLabel = s.dateHeaderLabel || (pMode === 'daily' ? 'ข้อมูลสถิติประจำวันที่' : 'รอบรายงานข้อมูล');
+  const compareWord = pMode === 'daily' ? 'วันก่อน' : 'ช่วงก่อน';
+
+  document.querySelectorAll('.period-btn').forEach(btn => {
+    const active = btn.dataset.period === pMode;
+    btn.className = `period-btn px-2.5 py-1.5 rounded-md transition cursor-pointer ${active ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-300 hover:text-white'}`;
+  });
+
+  document.getElementById('toolbar-subtitle').textContent = `${s.badgeType} · ${s.dateFull} · กดเลือกห้วงเวลา ป้อนข้อมูล หรือส่งออก PNG / PDF (16:9)`;
+  document.getElementById('poster-date-header-label').textContent = hdrLabel;
   document.getElementById('poster-date-full').textContent = s.dateFull;
   document.getElementById('poster-badge-type').textContent = s.badgeType;
   document.getElementById('footer-date-short').textContent = s.dateShort;
+  document.getElementById('iccs-compare-label').textContent = `เทียบ${compareWord} · มูลค่า`;
 
   // KPIs
   document.getElementById('kpi-total-cases').textContent = Number(s.kpi.totalCases).toLocaleString('en-US');
   const totalSub = document.getElementById('kpi-total-sub');
-  totalSub.textContent = `${s.kpi.totalDelta} (วันก่อน ${s.kpi.prevCases})`;
+  totalSub.textContent = `${s.kpi.totalDelta} (${compareWord} ${s.kpi.prevCases})`;
   totalSub.className = `kpi-sub text-[10px] font-semibold ${String(s.kpi.totalDelta).includes('▲') ? 'text-rose-600' : 'text-emerald-600'}`;
 
   document.getElementById('kpi-dmg-val').textContent = s.kpi.damageVal;
   const dmgSub = document.getElementById('kpi-dmg-sub');
-  dmgSub.textContent = `${s.kpi.damageDelta} (วันก่อน ${s.kpi.prevDamage} ล.)`;
+  dmgSub.textContent = `${s.kpi.damageDelta} (${compareWord} ${s.kpi.prevDamage} ล.)`;
   dmgSub.className = `kpi-sub text-[10px] font-semibold ${String(s.kpi.damageDelta).includes('▲') ? 'text-rose-600' : 'text-emerald-600'}`;
 
   const vs14 = document.getElementById('kpi-14d-pct');
@@ -695,10 +729,15 @@ function renderAll() {
 
   // Notable
   const notableWrap = document.getElementById('notable-list');
-  notableWrap.innerHTML = s.notable.map(n => `
+  notableWrap.innerHTML = s.notable.map((n, idx) => `
     <div class="pt-1.5 first:pt-0 flex flex-col sm:flex-row sm:items-center gap-2.5">
       <div class="flex items-center gap-2.5 flex-1 min-w-0">
-        <img src="${n.thumb}" alt="${escapeHtml(n.title)}" class="w-20 h-12 sm:w-24 sm:h-14 rounded-xl border border-slate-200 object-cover shrink-0 shadow-xs" />
+        <div class="relative group w-20 h-12 sm:w-24 sm:h-14 rounded-xl border border-slate-200 overflow-hidden shrink-0 shadow-xs cursor-pointer" onclick="triggerDirectThumbUpload(${idx})" title="คลิกเพื่อเปลี่ยนภาพหมวดนี้">
+          <img src="${n.thumb}" alt="${escapeHtml(n.title)}" class="w-full h-full object-cover" />
+          <div data-html2canvas-ignore="true" class="no-print absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center text-white text-[10px] font-bold gap-0.5">
+            <span>เปลี่ยนภาพ</span>
+          </div>
+        </div>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-1.5">
             <h4 class="text-xs sm:text-[14px] font-extrabold text-sky-600 leading-tight">${escapeHtml(n.title)}</h4>
@@ -800,6 +839,8 @@ function parseNotableText(rawText) {
 
 function populateModalForms() {
   const d = DRAFT_STATE;
+  document.getElementById('inp-period-mode').value = d.periodMode || 'daily';
+  document.getElementById('inp-date-header-label').value = d.dateHeaderLabel || 'ข้อมูลสถิติประจำวันที่';
   document.getElementById('inp-date-full').value = d.dateFull;
   document.getElementById('inp-date-short').value = d.dateShort;
   document.getElementById('inp-badge-type').value = d.badgeType;
@@ -856,9 +897,56 @@ function populateModalForms() {
   renderNotableEditors();
 }
 
+function resizeImageFile(file, callback) {
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 480, maxH = 300;
+      let w = img.width, h = img.height;
+      const ratio = Math.min(maxW / w, maxH / h, 1);
+      w = Math.round(w * ratio);
+      h = Math.round(h * ratio);
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      callback(canvas.toDataURL('image/jpeg', 0.88));
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+let activeDirectThumbIdx = null;
+window.triggerDirectThumbUpload = function(idx) {
+  activeDirectThumbIdx = idx;
+  document.getElementById('direct-thumb-file-input').click();
+};
+
 function renderNotableEditors() {
+  const presets = [
+    { label: 'สินค้า', thumb: DEFAULT_STATE.notable[0].thumb },
+    { label: 'แอบอ้าง', thumb: DEFAULT_STATE.notable[1].thumb },
+    { label: 'จ้างงาน', thumb: DEFAULT_STATE.notable[2].thumb },
+    { label: 'ลงทุน', thumb: DEFAULT_STATE.notable[3].thumb }
+  ];
   document.getElementById('notable-editor-list').innerHTML = DRAFT_STATE.notable.map((n, idx) => `
-    <div class="rounded-xl border border-slate-200 p-2.5 bg-slate-50/60 space-y-1.5">
+    <div class="rounded-xl border border-slate-200 p-2.5 bg-slate-50/60 space-y-2">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <img src="${n.thumb}" class="w-16 h-10 rounded-lg border border-slate-300 object-cover shrink-0 bg-white" />
+        <div class="flex flex-wrap items-center gap-1.5 flex-1">
+          <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold cursor-pointer">
+            <span>อัปโหลดภาพใหม่</span>
+            <input type="file" accept="image/*" class="hidden modal-thumb-file" data-idx="${idx}" />
+          </label>
+          <span class="text-[10px] text-slate-400">หรือเลือกภาพมาตรฐาน:</span>
+          ${presets.map(p => `
+            <button type="button" data-preset-idx="${idx}" data-preset-thumb="${p.thumb}" class="modal-preset-btn px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-semibold text-slate-700 cursor-pointer">${p.label}</button>
+          `).join('')}
+        </div>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
         <input data-notable-idx="${idx}" data-field="title" type="text" value="${escapeHtml(n.title)}" class="sm:col-span-6 rounded border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-sky-700" />
         <input data-notable-idx="${idx}" data-field="casesLabel" type="text" value="${escapeHtml(n.casesLabel)}" class="sm:col-span-3 rounded border border-slate-300 bg-white px-2 py-1 text-xs" />
@@ -867,10 +955,35 @@ function renderNotableEditors() {
       <textarea data-notable-idx="${idx}" data-field="summary" rows="2" class="w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-700">${escapeHtml(n.summary)}</textarea>
     </div>
   `).join('');
+
+  document.querySelectorAll('.modal-thumb-file').forEach(inp => {
+    inp.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const idx = parseInt(inp.dataset.idx, 10);
+      collectDraftFromForms();
+      resizeImageFile(file, (dataUri) => {
+        DRAFT_STATE.notable[idx].thumb = dataUri;
+        renderNotableEditors();
+        showToast('เปลี่ยนภาพประกอบหมวดเรียบร้อยแล้ว');
+      });
+    });
+  });
+
+  document.querySelectorAll('.modal-preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.presetIdx, 10);
+      collectDraftFromForms();
+      DRAFT_STATE.notable[idx].thumb = btn.dataset.presetThumb;
+      renderNotableEditors();
+    });
+  });
 }
 
 function collectDraftFromForms() {
   const d = DRAFT_STATE;
+  d.periodMode = document.getElementById('inp-period-mode').value || 'daily';
+  d.dateHeaderLabel = document.getElementById('inp-date-header-label').value.trim() || d.dateHeaderLabel;
   d.dateFull = document.getElementById('inp-date-full').value.trim() || d.dateFull;
   d.dateShort = document.getElementById('inp-date-short').value.trim() || d.dateShort;
   d.badgeType = document.getElementById('inp-badge-type').value.trim() || d.badgeType;
@@ -966,7 +1079,7 @@ function parsePortalPageText(rawText, targetState) {
   }
 
   // Total cases
-  const casesM = text.match(/จำนวนคดี[^\n]*\n+\s*([\d,]+)\s*\n+\s*([▲▼]\s*[\d.]+%)\s*เทียบวันก่อนหน้า\s*\n+\s*ก่อนหน้า\s*([\d,]+)\s*เรื่อง/);
+  const casesM = text.match(/จำนวนคดี[^\n]*\n+\s*([\d,]+)\s*\n+\s*([▲▼]\s*[\d.]+%)\s*เทียบ(?:วัน|ช่วง)ก่อนหน้า\s*\n+\s*ก่อนหน้า\s*([\d,]+)\s*เรื่อง/);
   if (casesM) {
     s.kpi.totalCases = parseInt(casesM[1].replace(/,/g, ''), 10) || s.kpi.totalCases;
     s.kpi.totalDelta = casesM[2].replace(/\s+/g, ' ').trim();
@@ -975,7 +1088,7 @@ function parsePortalPageText(rawText, targetState) {
   }
 
   // Total damage
-  const dmgM = text.match(/มูลค่าความเสียหาย\s*\n+\s*([\d.,]+)\s*ล้านบาท\s*\n+\s*([▲▼]\s*[\d.]+%)\s*เทียบวันก่อนหน้า\s*\n+\s*ก่อนหน้า\s*([\d.,]+)\s*ล้านบาท/);
+  const dmgM = text.match(/มูลค่าความเสียหาย\s*\n+\s*([\d.,]+)\s*ล้านบาท\s*\n+\s*([▲▼]\s*[\d.]+%)\s*เทียบ(?:วัน|ช่วง)ก่อนหน้า\s*\n+\s*ก่อนหน้า\s*([\d.,]+)\s*ล้านบาท/);
   if (dmgM) {
     s.kpi.damageVal = dmgM[1];
     s.kpi.damageDelta = dmgM[2].replace(/\s+/g, ' ').trim();
@@ -1213,6 +1326,54 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   document.getElementById('btn-open-input').addEventListener('click', openModal);
+
+  const PERIOD_PRESETS = {
+    daily: { badge: 'รายงานข้อมูลประจำวัน', header: 'ข้อมูลสถิติประจำวันที่' },
+    '7d': { badge: 'รายงานข้อมูลย้อนหลัง 7 วัน', header: 'รอบรายงานข้อมูล' },
+    '14d': { badge: 'รายงานข้อมูลย้อนหลัง 14 วัน', header: 'รอบรายงานข้อมูล' },
+    custom: { badge: 'รายงานข้อมูลสรุปสถานการณ์', header: 'รอบรายงานข้อมูล' }
+  };
+
+  document.querySelectorAll('.period-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.period;
+      const preset = PERIOD_PRESETS[mode] || PERIOD_PRESETS.daily;
+      REPORT_STATE.periodMode = mode;
+      REPORT_STATE.badgeType = preset.badge;
+      REPORT_STATE.dateHeaderLabel = preset.header;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
+      renderAll();
+      if (mode === 'custom') {
+        openModal();
+        document.getElementById('tab-btn-stats').click();
+      } else {
+        showToast(`สลับห้วงเวลาเป็น "${preset.badge}" แล้ว`);
+      }
+    });
+  });
+
+  const inpPeriodMode = document.getElementById('inp-period-mode');
+  if (inpPeriodMode) {
+    inpPeriodMode.addEventListener('change', () => {
+      const preset = PERIOD_PRESETS[inpPeriodMode.value] || PERIOD_PRESETS.daily;
+      document.getElementById('inp-badge-type').value = preset.badge;
+      document.getElementById('inp-date-header-label').value = preset.header;
+    });
+  }
+
+  document.getElementById('direct-thumb-file-input').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file || activeDirectThumbIdx === null) return;
+    resizeImageFile(file, (dataUri) => {
+      REPORT_STATE.notable[activeDirectThumbIdx].thumb = dataUri;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (err) {}
+      renderAll();
+      showToast('เปลี่ยนภาพคดีน่าสนใจเรียบร้อยแล้ว');
+      activeDirectThumbIdx = null;
+    });
+    e.target.value = '';
+  });
+
   document.getElementById('btn-close-modal').addEventListener('click', closeModal);
   document.getElementById('btn-cancel-modal').addEventListener('click', closeModal);
 
