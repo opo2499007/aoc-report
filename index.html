@@ -403,6 +403,9 @@
 
             <!-- Tab 2: Portal Statistics Form -->
             <div id="tab-panel-stats" class="hidden space-y-4 text-xs">
+              <div id="period-missing-alert" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-[11px] text-amber-900 font-medium">
+                <span class="font-bold">ยังไม่มีข้อมูลสะสมของห้วงเวลานี้:</span> กรุณาเปิด <a href="https://stat.thaipoliceonline.go.th/" target="_blank" class="underline font-bold text-sky-700">stat.thaipoliceonline.go.th</a> กดเลือกแท็บ <b>ย้อนหลัง 7 วัน / 14 วัน</b> แล้วกด <b>Ctrl+A → Ctrl+C</b> มาวางในช่องสีเขียวด้านล่าง (หรือกดปุ่ม Bookmarklet) เพื่อดึงยอดสะสมจริงครับ
+              </div>
               <!-- Auto-Import from stat.thaipoliceonline.go.th -->
               <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -498,6 +501,26 @@
               <div class="rounded-xl border border-slate-200 p-3 space-y-2 bg-slate-50/70">
                 <h4 class="font-bold text-slate-800">ช่องทางคนร้ายติดต่อ (แถบล่าง)</h4>
                 <div id="channels-editor-list" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+              </div>
+
+              <!-- Daily History Accumulator Manager -->
+              <div class="rounded-xl border border-sky-200 p-3 space-y-2.5 bg-sky-50/60">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="font-bold text-slate-800">คลังข้อมูลรายวันที่บันทึกสะสมไว้ (<span id="hist-count-badge">0</span> วัน)</h4>
+                    <p class="text-[11px] text-slate-600">ทุกครั้งที่บันทึกข้อมูล "ประจำวัน" ระบบจะเก็บสะสมไว้ที่นี่เพื่อใช้รวมยอด 7 วัน / 14 วัน / ทั้งหมดอัตโนมัติ</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button id="btn-export-history" type="button" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer">สำรองข้อมูล (.json)</button>
+                    <label class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                      นำเข้าสำรอง
+                      <input id="inp-import-history" type="file" accept=".json,application/json" class="hidden" />
+                    </label>
+                  </div>
+                </div>
+                <div id="daily-history-list" class="flex flex-wrap gap-1.5 text-[11px]">
+                  <!-- Rendered by JS -->
+                </div>
               </div>
             </div>
           </div>
@@ -650,6 +673,68 @@ function getDailyHistoryList() {
     const hist = raw ? JSON.parse(raw) : {};
     return Object.values(hist);
   } catch (e) { return []; }
+}
+
+
+function seedDefaultHistoryIfEmpty() {
+  try {
+    const raw = localStorage.getItem(DAILY_HISTORY_KEY);
+    if (!raw || raw === '{}') {
+      const hist = {};
+      hist[DEFAULT_STATE.dateShort] = cloneState(DEFAULT_STATE);
+      localStorage.setItem(DAILY_HISTORY_KEY, JSON.stringify(hist));
+    }
+  } catch (e) {}
+}
+
+function deleteDailyHistoryItem(dateShort) {
+  try {
+    const raw = localStorage.getItem(DAILY_HISTORY_KEY);
+    const hist = raw ? JSON.parse(raw) : {};
+    delete hist[dateShort];
+    localStorage.setItem(DAILY_HISTORY_KEY, JSON.stringify(hist));
+  } catch (e) {}
+}
+
+function renderDailyHistoryList() {
+  const list = getDailyHistoryList();
+  const badge = document.getElementById('hist-count-badge');
+  if (badge) badge.textContent = String(list.length);
+  const cumLbl = document.getElementById('calc-cum-label');
+  if (cumLbl) cumLbl.textContent = `รวมยอดสะสม (${list.length} วัน)`;
+  const wrap = document.getElementById('daily-history-list');
+  if (!wrap) return;
+  if (list.length === 0) {
+    wrap.innerHTML = '<span class="text-slate-400">ยังไม่มีประวัติรายวัน</span>';
+    return;
+  }
+  wrap.innerHTML = list.map(d => `
+    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-sky-200 text-slate-700 font-semibold shadow-2xs">
+      <button type="button" data-load-hist="${escapeHtml(d.dateShort)}" class="hover:text-sky-700 cursor-pointer" title="คลิกเพื่อโหลดข้อมูลวันนี้ลงฟอร์ม">${escapeHtml(d.dateShort)} (${Number(d.kpi?.totalCases || 0).toLocaleString('en-US')} เรื่อง)</button>
+      <button type="button" data-del-hist="${escapeHtml(d.dateShort)}" class="text-rose-400 hover:text-rose-600 font-bold cursor-pointer" title="ลบวันนี้ออก">×</button>
+    </span>
+  `).join('');
+
+  wrap.querySelectorAll('[data-load-hist]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.loadHist;
+      const found = getDailyHistoryList().find(x => x.dateShort === key);
+      if (found) {
+        DRAFT_STATE = cloneState(found);
+        populateModalForms();
+        showToast(`โหลดข้อมูลวันที่ ${key} ลงฟอร์มแล้ว`);
+      }
+    });
+  });
+
+  wrap.querySelectorAll('[data-del-hist]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.delHist;
+      deleteDailyHistoryItem(key);
+      renderDailyHistoryList();
+      showToast(`ลบข้อมูลวันที่ ${key} ออกจากคลังสะสมแล้ว`);
+    });
+  });
 }
 
 function parseNum(v) {
@@ -995,6 +1080,7 @@ function populateModalForms() {
   `).join('');
 
   renderNotableEditors();
+  renderDailyHistoryList();
 }
 
 function resizeImageFile(file, callback) {
@@ -1384,7 +1470,46 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
   }
 
+  seedDefaultHistoryIfEmpty();
   renderAll();
+
+  const btnExpHist = document.getElementById('btn-export-history');
+  if (btnExpHist) {
+    btnExpHist.addEventListener('click', () => {
+      const hist = getDailyHistoryList();
+      const blob = new Blob([JSON.stringify(hist, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'aoc_daily_history_backup.json';
+      a.click();
+      showToast(`สำรองข้อมูลรายวัน (${hist.length} วัน) สำเร็จแล้ว`);
+    });
+  }
+
+  const inpImpHist = document.getElementById('inp-import-history');
+  if (inpImpHist) {
+    inpImpHist.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const arr = JSON.parse(ev.target.result);
+          if (!Array.isArray(arr)) throw new Error('invalid');
+          const raw = localStorage.getItem(DAILY_HISTORY_KEY);
+          const hist = raw ? JSON.parse(raw) : {};
+          arr.forEach(item => { if (item && item.dateShort) hist[item.dateShort] = item; });
+          localStorage.setItem(DAILY_HISTORY_KEY, JSON.stringify(hist));
+          renderDailyHistoryList();
+          showToast(`นำเข้าข้อมูลสะสมเพิ่มแล้ว (รวม ${Object.keys(hist).length} วัน)`);
+        } catch (err) {
+          showToast('ไฟล์สำรองไม่ถูกต้อง');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+  }
 
   // Setup Bookmarklet href pointing to current hosted URL
   const bmLink = document.getElementById('bookmarklet-link');
@@ -1428,7 +1553,11 @@ document.addEventListener('DOMContentLoaded', () => {
     modal.classList.remove('flex');
   };
 
-  document.getElementById('btn-open-input').addEventListener('click', openModal);
+  document.getElementById('btn-open-input').addEventListener('click', () => {
+    const ma = document.getElementById('period-missing-alert');
+    if (ma) ma.classList.add('hidden');
+    openModal();
+  });
 
   const PERIOD_PRESETS = {
     daily: { badge: 'รายงานข้อมูลประจำวัน', header: 'ข้อมูลสถิติประจำวันที่' },
@@ -1443,20 +1572,28 @@ document.addEventListener('DOMContentLoaded', () => {
       const preset = PERIOD_PRESETS[mode] || PERIOD_PRESETS.daily;
       savePeriodState(REPORT_STATE);
       const map = loadPeriodMap();
+      const missingAlert = document.getElementById('period-missing-alert');
       if (map[mode]) {
         REPORT_STATE = map[mode];
+        if (missingAlert) missingAlert.classList.add('hidden');
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
+        renderAll();
+        showToast(`สลับห้วงเวลาเป็น "${REPORT_STATE.badgeType}" แล้ว`);
+      } else if (mode !== 'daily' && getDailyHistoryList().length >= 2) {
+        REPORT_STATE = buildCumulativeFromHistory(mode);
+        if (missingAlert) missingAlert.classList.add('hidden');
+        savePeriodState(REPORT_STATE);
+        renderAll();
+        showToast(`คำนวณยอดสะสม ${REPORT_STATE.badgeType} จากประวัติรายวันแล้ว`);
       } else {
         REPORT_STATE.periodMode = mode;
         REPORT_STATE.badgeType = preset.badge;
         REPORT_STATE.dateHeaderLabel = preset.header;
-      }
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
-      renderAll();
-      if (mode === 'custom') {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
+        renderAll();
         openModal();
         document.getElementById('tab-btn-stats').click();
-      } else {
-        showToast(`สลับห้วงเวลาเป็น "${REPORT_STATE.badgeType}" แล้ว`);
+        if (missingAlert && mode !== 'daily') missingAlert.classList.remove('hidden');
       }
     });
   });
