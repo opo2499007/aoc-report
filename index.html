@@ -158,7 +158,7 @@
             <i data-lucide="folder-kanban" class="w-5 h-5"></i>
           </div>
           <div class="kpi-text-wrap flex-1 min-w-0 text-center">
-            <div class="text-[11px] font-bold text-slate-600">จำนวนคดีทั้งหมด</div>
+            <div id="kpi-total-title" class="text-[11px] font-bold text-slate-600">จำนวนคดีทั้งหมด</div>
             <div class="flex items-baseline justify-center gap-1">
               <span id="kpi-total-cases" class="kpi-val text-2xl font-extrabold text-sky-600 leading-[1.15]">763</span>
               <span class="text-[11px] font-bold text-slate-700">เรื่อง</span>
@@ -173,7 +173,7 @@
             <i data-lucide="banknote" class="w-5 h-5"></i>
           </div>
           <div class="kpi-text-wrap flex-1 min-w-0 text-center">
-            <div class="text-[11px] font-bold text-slate-600">มูลค่าความเสียหาย</div>
+            <div id="kpi-dmg-title" class="text-[11px] font-bold text-slate-600">มูลค่าความเสียหาย</div>
             <div class="flex items-baseline justify-center gap-1">
               <span id="kpi-dmg-val" class="kpi-val text-2xl font-extrabold text-rose-600 leading-[1.15]">26.3</span>
               <span class="text-[11px] font-bold text-slate-700">ล้านบาท</span>
@@ -188,7 +188,7 @@
             <i data-lucide="trending-down" class="w-5 h-5"></i>
           </div>
           <div class="kpi-text-wrap flex-1 min-w-0 text-center">
-            <div class="text-[11px] font-bold text-slate-600">เทียบเฉลี่ย 14 วัน</div>
+            <div id="kpi-14d-title" class="text-[11px] font-bold text-slate-600">เทียบเฉลี่ย 14 วัน</div>
             <div class="flex items-baseline justify-center gap-1">
               <span id="kpi-14d-pct" class="kpi-val text-2xl font-extrabold text-emerald-600 leading-[1.15]">-11.9%</span>
             </div>
@@ -410,7 +410,11 @@
                     <h4 class="text-xs font-bold text-emerald-900">ดึงตัวเลขจากหน้า stat.thaipoliceonline.go.th อัตโนมัติ</h4>
                     <p class="text-[11px] text-emerald-700">เปิดหน้าเว็บสถิติแล้วกด <b>Ctrl+A</b> → <b>Ctrl+C</b> มาวางในช่องนี้ หรือใช้ปุ่ม Bookmarklet 1-คลิก</p>
                   </div>
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button id="btn-calc-cumulative" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer shadow-xs" title="รวมยอดสะสมจากข้อมูลรายวันที่เคยบันทึกไว้">
+                      <i data-lucide="calculator" class="w-3 h-3"></i>
+                      <span id="calc-cum-label">รวมยอดสะสม (0 วัน)</span>
+                    </button>
                     <a id="bookmarklet-link" href="#" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold cursor-grab" title="ลากปุ่มนี้ไปวางบนแถบ Bookmark ของเบราว์เซอร์">
                       <i data-lucide="bookmark" class="w-3 h-3"></i>
                       <span>ดึงข้อมูล AOC (ลากไป Bookmark)</span>
@@ -614,6 +618,97 @@ const DEFAULT_STATE = {
   ]
 };
 
+
+const PERIOD_MAP_KEY = 'aoc_portal_periods_16x9_v1';
+const DAILY_HISTORY_KEY = 'aoc_portal_daily_history_v1';
+
+function loadPeriodMap() {
+  try {
+    const raw = localStorage.getItem(PERIOD_MAP_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) { return {}; }
+}
+
+function savePeriodState(state) {
+  try {
+    const map = loadPeriodMap();
+    map[state.periodMode || 'daily'] = cloneState(state);
+    localStorage.setItem(PERIOD_MAP_KEY, JSON.stringify(map));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if ((state.periodMode || 'daily') === 'daily' && state.dateShort) {
+      const histRaw = localStorage.getItem(DAILY_HISTORY_KEY);
+      const hist = histRaw ? JSON.parse(histRaw) : {};
+      hist[state.dateShort] = cloneState(state);
+      localStorage.setItem(DAILY_HISTORY_KEY, JSON.stringify(hist));
+    }
+  } catch (e) {}
+}
+
+function getDailyHistoryList() {
+  try {
+    const raw = localStorage.getItem(DAILY_HISTORY_KEY);
+    const hist = raw ? JSON.parse(raw) : {};
+    return Object.values(hist);
+  } catch (e) { return []; }
+}
+
+function parseNum(v) {
+  const n = parseFloat(String(v || '0').replace(/[^\d.-]/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+
+function buildCumulativeFromHistory(mode) {
+  const list = getDailyHistoryList();
+  if (list.length === 0) return null;
+  const limit = mode === '7d' ? 7 : (mode === '14d' ? 14 : list.length);
+  const slice = list.slice(-limit);
+  const base = cloneState(slice[slice.length - 1]);
+  base.periodMode = mode;
+  base.dateHeaderLabel = 'รอบรายงานข้อมูล';
+  base.badgeType = mode === '7d' ? 'รายงานข้อมูลย้อนหลัง 7 วัน' : (mode === '14d' ? 'รายงานข้อมูลย้อนหลัง 14 วัน' : 'รายงานข้อมูลสะสม');
+  base.dateFull = slice.length > 1 ? `${slice[0].dateShort} – ${slice[slice.length - 1].dateShort} (สะสม ${slice.length} วัน)` : slice[0].dateFull;
+  base.dateShort = slice.length > 1 ? `${slice[0].dateShort}–${slice[slice.length - 1].dateShort}` : slice[0].dateShort;
+
+  const totalCases = slice.reduce((sum, d) => sum + (Number(d.kpi.totalCases) || 0), 0);
+  const totalDmg = slice.reduce((sum, d) => sum + parseNum(d.kpi.damageVal), 0);
+  const over1mCases = slice.reduce((sum, d) => sum + parseNum(d.kpi.over1mVal), 0);
+  const over1mDmg = slice.reduce((sum, d) => sum + parseNum(d.kpi.over1mDmg), 0);
+  const under1mCases = Math.max(0, totalCases - over1mCases);
+  const under1mDmg = Math.max(0, totalDmg - over1mDmg);
+
+  base.kpi.totalCases = totalCases;
+  base.kpi.damageVal = totalDmg.toFixed(1);
+  base.kpi.avg14dCases = Math.round(totalCases / slice.length).toLocaleString('en-US');
+  base.kpi.avgPerCase = totalCases > 0 ? Math.round((totalDmg * 1000000) / totalCases).toLocaleString('en-US') : '0';
+  base.kpi.over1mVal = String(over1mCases);
+  base.kpi.over1mDmg = over1mDmg.toFixed(1);
+  base.kpi.under1mSub = `0–1 ล.: ${under1mCases.toLocaleString('en-US')} เรื่อง (${under1mDmg.toFixed(1)} ล.)`;
+
+  base.iccs = base.iccs.map((row, idx) => {
+    const sumCnt = slice.reduce((s, d) => s + (Number(d.iccs[idx]?.count) || 0), 0);
+    const sumAmt = slice.reduce((s, d) => s + parseNum(d.iccs[idx]?.amt), 0);
+    return { ...row, count: sumCnt, amt: `${sumAmt.toFixed(2)} ล.` };
+  });
+
+  const femCnt = slice.reduce((s, d) => s + (Number(d.demographics?.femaleCount) || 0), 0);
+  const maleCnt = slice.reduce((s, d) => s + (Number(d.demographics?.maleCount) || 0), 0);
+  const genTotal = Math.max(1, femCnt + maleCnt);
+  base.demographics.femaleCount = femCnt;
+  base.demographics.maleCount = maleCnt;
+  base.demographics.femalePct = Number(((femCnt / genTotal) * 100).toFixed(1));
+  base.demographics.malePct = Number(((maleCnt / genTotal) * 100).toFixed(1));
+
+  const ageSums = base.ages.map((a, idx) => slice.reduce((s, d) => s + (Number(d.ages[idx]?.count) || 0), 0));
+  const ageTotal = Math.max(1, ageSums.reduce((a, b) => a + b, 0));
+  base.ages = base.ages.map((a, idx) => ({
+    ...a,
+    count: ageSums[idx],
+    pct: Number(((ageSums[idx] / ageTotal) * 100).toFixed(1))
+  }));
+
+  return base;
+}
+
 function cloneState(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
@@ -683,7 +778,12 @@ function renderAll() {
   document.getElementById('kpi-channel-sub').textContent = s.kpi.channelSub;
 
   // ICCS
-  document.getElementById('iccs-header-title').textContent = `ประเภทคดี ICCS (${Number(s.kpi.totalCases).toLocaleString('en-US')} เรื่อง)`;
+  const isCum = pMode !== 'daily';
+  const periodTag = pMode === '7d' ? ' (7 วัน)' : (pMode === '14d' ? ' (14 วัน)' : '');
+  document.getElementById('kpi-total-title').textContent = isCum ? `จำนวนคดีสะสม${periodTag}` : 'จำนวนคดีทั้งหมด';
+  document.getElementById('kpi-dmg-title').textContent = isCum ? `ความเสียหายสะสม${periodTag}` : 'มูลค่าความเสียหาย';
+  document.getElementById('kpi-14d-title').textContent = isCum ? `เทียบช่วงก่อนหน้า${periodTag}` : 'เทียบเฉลี่ย 14 วัน';
+  document.getElementById('iccs-header-title').textContent = `${isCum ? 'ประเภทคดี ICCS สะสม' : 'ประเภทคดี ICCS'} (${Number(s.kpi.totalCases).toLocaleString('en-US')} เรื่อง)`;
   const iccsWrap = document.getElementById('iccs-list');
   const maxIccs = Math.max(1, ...s.iccs.map(i => Number(i.count) || 0));
   iccsWrap.innerHTML = s.iccs.map(item => {
@@ -1277,7 +1377,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = parsePortalPageText(rawPortal, REPORT_STATE);
       if (res.matchedCount > 0) {
         REPORT_STATE = res.state;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
+        savePeriodState(REPORT_STATE);
         history.replaceState(null, '', window.location.pathname + window.location.search);
         setTimeout(() => showToast(`ดึงข้อมูลจากหน้า Portal สำเร็จ (${res.matchedCount} รายการ)`), 300);
       }
@@ -1315,6 +1415,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const modal = document.getElementById('modal-input');
   const openModal = () => {
     DRAFT_STATE = cloneState(REPORT_STATE);
+    const histCount = getDailyHistoryList().length;
+    const cumLbl = document.getElementById('calc-cum-label');
+    if (cumLbl) cumLbl.textContent = `รวมยอดสะสม (${histCount} วัน)`;
     populateModalForms();
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -1338,19 +1441,41 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.period;
       const preset = PERIOD_PRESETS[mode] || PERIOD_PRESETS.daily;
-      REPORT_STATE.periodMode = mode;
-      REPORT_STATE.badgeType = preset.badge;
-      REPORT_STATE.dateHeaderLabel = preset.header;
+      savePeriodState(REPORT_STATE);
+      const map = loadPeriodMap();
+      if (map[mode]) {
+        REPORT_STATE = map[mode];
+      } else {
+        REPORT_STATE.periodMode = mode;
+        REPORT_STATE.badgeType = preset.badge;
+        REPORT_STATE.dateHeaderLabel = preset.header;
+      }
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
       renderAll();
       if (mode === 'custom') {
         openModal();
         document.getElementById('tab-btn-stats').click();
       } else {
-        showToast(`สลับห้วงเวลาเป็น "${preset.badge}" แล้ว`);
+        showToast(`สลับห้วงเวลาเป็น "${REPORT_STATE.badgeType}" แล้ว`);
       }
     });
   });
+
+  const btnCalcCum = document.getElementById('btn-calc-cumulative');
+  if (btnCalcCum) {
+    btnCalcCum.addEventListener('click', () => {
+      const mode = document.getElementById('inp-period-mode').value || '7d';
+      const targetMode = mode === 'daily' ? '7d' : mode;
+      const cum = buildCumulativeFromHistory(targetMode);
+      if (!cum) {
+        showToast('ยังไม่มีประวัติรายวันที่บันทึกไว้ (บันทึกประจำวันก่อนอย่างน้อย 1 วัน)');
+        return;
+      }
+      DRAFT_STATE = cum;
+      populateModalForms();
+      showToast(`รวมยอดสะสมจากประวัติรายวัน (${getDailyHistoryList().length} วัน) ลงฟอร์มแล้ว`);
+    });
+  }
 
   const inpPeriodMode = document.getElementById('inp-period-mode');
   if (inpPeriodMode) {
