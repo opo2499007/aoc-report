@@ -1391,7 +1391,7 @@ function parsePortalPageText(rawText, targetState) {
   if (femM) { s.demographics.femalePct = parseFloat(femM[1]); s.demographics.femaleCount = parseInt(femM[2].replace(/,/g, ''), 10); matchedCount++; }
   if (maleM) { s.demographics.malePct = parseFloat(maleM[1]); s.demographics.maleCount = parseInt(maleM[2].replace(/,/g, ''), 10); matchedCount++; }
 
-  // Ages (supports spaces around < or -, commas in counts, optional คน, and either count(pct%) or pct%(count))
+  // Ages: avoid grabbing next row's age range (18, 26, 31...) as count!
   const ageLabelRes = [
     /<\s*18\s*ปี/,
     /18\s*[–-]\s*25\s*ปี/,
@@ -1401,16 +1401,25 @@ function parsePortalPageText(rawText, targetState) {
     /51\s*[–-]\s*60\s*ปี/,
     /(?:61\s*\+|60\s*\+|มากกว่า\s*60)\s*ปี/
   ];
+  const victimBaseTotal = ((s.demographics.femaleCount || 0) + (s.demographics.maleCount || 0)) || s.kpi.totalCases || 0;
   ageLabelRes.forEach((lblRe, idx) => {
-    const m1 = text.match(new RegExp(lblRe.source + '[\\s\\S]{0,40}?([\\d,]+)(?:\\s*คน)?[\\s\\(]+([\\d.]+)%'));
-    const m2 = text.match(new RegExp(lblRe.source + '[\\s\\S]{0,40}?([\\d.]+)%[\\s\\(]+([\\d,]+)(?:\\s*คน)?'));
-    if (m1) {
-      s.ages[idx].count = parseInt(m1[1].replace(/,/g, ''), 10);
-      s.ages[idx].pct = parseFloat(m1[2]);
+    const mExplicit = text.match(new RegExp(lblRe.source + '[^\\n]*?([\\d,]+)(?!\\s*[–\\-+])(?:\\s*คน)?\\s*\\(([\\d.]+)%\\)'));
+    const mPctInParens = text.match(new RegExp(lblRe.source + '[\\s\\S]{0,35}?([\\d.]+)%\\s*\\(([\\d,]+)\\)'));
+    const mPctOnly = text.match(new RegExp(lblRe.source + '[\\s\\S]{0,35}?([\\d.]+)%'));
+    if (mExplicit) {
+      s.ages[idx].count = parseInt(mExplicit[1].replace(/,/g, ''), 10);
+      s.ages[idx].pct = parseFloat(mExplicit[2]);
       matchedCount++;
-    } else if (m2) {
-      s.ages[idx].pct = parseFloat(m2[1]);
-      s.ages[idx].count = parseInt(m2[2].replace(/,/g, ''), 10);
+    } else if (mPctInParens) {
+      s.ages[idx].pct = parseFloat(mPctInParens[1]);
+      s.ages[idx].count = parseInt(mPctInParens[2].replace(/,/g, ''), 10);
+      matchedCount++;
+    } else if (mPctOnly) {
+      const pct = parseFloat(mPctOnly[1]);
+      s.ages[idx].pct = pct;
+      if (victimBaseTotal > 0) {
+        s.ages[idx].count = Math.round(victimBaseTotal * (pct / 100));
+      }
       matchedCount++;
     }
   });
