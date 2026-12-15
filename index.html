@@ -880,7 +880,7 @@ function renderAll() {
         <div class="${item.color} h-full rounded-full" style="width: ${Math.max(3, ((Number(item.count) || 0) / maxIccs) * 100)}%"></div>
       </div>
       <div class="w-36 text-right shrink-0 whitespace-nowrap leading-snug">
-        <span class="font-extrabold text-slate-900">${escapeHtml(item.count)}</span>
+        <span class="font-extrabold text-slate-900">${Number(item.count).toLocaleString('en-US')}</span>
         <span class="text-[10px] ${isUp ? 'text-rose-600' : 'text-emerald-600'} font-semibold ml-1">${escapeHtml(item.pct)}</span>
         <span class="text-[10px] text-slate-500 ml-1">· ${escapeHtml(item.amt)}</span>
       </div>
@@ -889,8 +889,8 @@ function renderAll() {
 
   // Demographics & Ages
   const d = s.demographics;
-  document.getElementById('gender-female-label').textContent = `หญิง ${Number(d.femalePct).toFixed(1)}% (${d.femaleCount} คน)`;
-  document.getElementById('gender-male-label').textContent = `ชาย ${Number(d.malePct).toFixed(1)}% (${d.maleCount} คน)`;
+  document.getElementById('gender-female-label').textContent = `หญิง ${Number(d.femalePct).toFixed(1)}% (${Number(d.femaleCount).toLocaleString('en-US')} คน)`;
+  document.getElementById('gender-male-label').textContent = `ชาย ${Number(d.malePct).toFixed(1)}% (${Number(d.maleCount).toLocaleString('en-US')} คน)`;
   document.getElementById('gender-female-bar').style.width = `${d.femalePct}%`;
   document.getElementById('gender-male-bar').style.width = `${d.malePct}%`;
 
@@ -908,7 +908,7 @@ function renderAll() {
       <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
         <div class="${isTop ? 'bg-sky-600' : 'bg-sky-400'} h-full rounded-full" style="width: ${(Number(a.pct) / maxAgeVal) * 100}%"></div>
       </div>
-      <div class="w-20 text-right shrink-0 font-semibold ${isTop ? 'text-sky-700 font-extrabold' : 'text-slate-600'}">${escapeHtml(a.count)} (${escapeHtml(a.pct)}%)</div>
+      <div class="w-20 text-right shrink-0 font-semibold ${isTop ? 'text-sky-700 font-extrabold' : 'text-slate-600'}">${Number(a.count).toLocaleString('en-US')} (${escapeHtml(a.pct)}%)</div>
     </div>`;
   }).join('');
 
@@ -1256,38 +1256,58 @@ function parsePortalPageText(rawText, targetState) {
   const text = rawText.replace(/\r/g, '');
   let matchedCount = 0;
 
-  // Date
+  // Detect period mode from text
+  if (/จำนวนคดี\s*·\s*ย้อนหลัง\s*7\s*วัน|ย้อนหลัง\s*7\s*วัน\s*\n/.test(text)) {
+    s.periodMode = '7d';
+    s.badgeType = 'รายงานข้อมูลย้อนหลัง 7 วัน';
+    s.dateHeaderLabel = 'รอบรายงานข้อมูล';
+  } else if (/จำนวนคดี\s*·\s*ย้อนหลัง\s*14\s*วัน|ย้อนหลัง\s*14\s*วัน\s*\n/.test(text)) {
+    s.periodMode = '14d';
+    s.badgeType = 'รายงานข้อมูลย้อนหลัง 14 วัน';
+    s.dateHeaderLabel = 'รอบรายงานข้อมูล';
+  }
+
+  // Date or date range
+  const rangeM = text.match(/(\d{1,2}\s*(?:[ก-ฮ.]+\s*)?[–-]\s*\d{1,2}\s+[ก-ฮ.]+\s+\d{4})/);
   const dateM = text.match(/วันที่\s+(\d{1,2})\s+([ก-ฮ.]+)\s+(\d{4})/);
-  if (dateM) {
+  if (rangeM) {
+    s.dateShort = rangeM[1].replace(/\s+/g, ' ').trim();
+    s.dateFull = s.dateShort;
+    matchedCount++;
+  } else if (dateM) {
     s.dateShort = `${dateM[1]} ${dateM[2]} ${dateM[3]}`;
     s.dateFull = `${dateM[1]} ${THAI_MONTH_FULL[dateM[2]] || dateM[2]} ${dateM[3]}`;
     matchedCount++;
   }
 
-  // Total cases
-  const casesM = text.match(/จำนวนคดี[^\n]*\n+\s*([\d,]+)\s*\n+\s*([▲▼]\s*[\d.]+%)\s*เทียบ(?:วัน|ช่วง)ก่อนหน้า\s*\n+\s*ก่อนหน้า\s*([\d,]+)\s*เรื่อง/);
+  // Total cases (flexible for daily, 7d, 14d)
+  const casesM = text.match(/จำนวนคดี[^\n]*\n+\s*([\d,]+)(?:\s*\n+\s*([▲▼]\s*[\d.]+%)[^\n]*(?:\n+\s*ก่อนหน้า\s*([\d,]+)\s*เรื่อง)?)?/);
   if (casesM) {
     s.kpi.totalCases = parseInt(casesM[1].replace(/,/g, ''), 10) || s.kpi.totalCases;
-    s.kpi.totalDelta = casesM[2].replace(/\s+/g, ' ').trim();
-    s.kpi.prevCases = casesM[3];
+    if (casesM[2]) s.kpi.totalDelta = casesM[2].replace(/\s+/g, ' ').trim();
+    if (casesM[3]) s.kpi.prevCases = casesM[3];
     matchedCount++;
   }
 
-  // Total damage
-  const dmgM = text.match(/มูลค่าความเสียหาย\s*\n+\s*([\d.,]+)\s*ล้านบาท\s*\n+\s*([▲▼]\s*[\d.]+%)\s*เทียบ(?:วัน|ช่วง)ก่อนหน้า\s*\n+\s*ก่อนหน้า\s*([\d.,]+)\s*ล้านบาท/);
+  // Total damage (flexible for daily, 7d, 14d)
+  const dmgM = text.match(/มูลค่าความเสียหาย\s*\n+\s*([\d.,]+)\s*ล้านบาท(?:\s*\n+\s*([▲▼]\s*[\d.]+%)[^\n]*(?:\n+\s*ก่อนหน้า\s*([\d.,]+)\s*ล้านบาท)?)?/);
   if (dmgM) {
     s.kpi.damageVal = dmgM[1];
-    s.kpi.damageDelta = dmgM[2].replace(/\s+/g, ' ').trim();
-    s.kpi.prevDamage = dmgM[3];
+    if (dmgM[2]) s.kpi.damageDelta = dmgM[2].replace(/\s+/g, ' ').trim();
+    if (dmgM[3]) s.kpi.prevDamage = dmgM[3];
     matchedCount++;
   }
 
-  // 14-day average
-  const avg14M = text.match(/เทียบค่าเฉลี่ยรายวัน 14 วันก่อนหน้า\s*\n+\s*([▲▼])\s*([\d.]+%)\s*\n+\s*ค่าเฉลี่ย\s*([\d,]+)\s*เรื่อง\/วัน/);
+  // 14-day / period average
+  const avg14M = text.match(/เทียบค่าเฉลี่ย[^\n]*\n+\s*([▲▼])\s*([\d.]+%)\s*\n+\s*ค่าเฉลี่ย\s*([\d,]+)\s*เรื่อง\/วัน/);
+  const dailyAvgOnlyM = text.match(/ค่าเฉลี่ย(?:รายวัน|ต่อวัน)[^\n]*\n+\s*([\d,]+)\s*เรื่อง\/วัน/);
   if (avg14M) {
     const sign = avg14M[1] === '▼' ? '-' : '+';
     s.kpi.vs14dPct = `${sign}${avg14M[2]}`;
     s.kpi.avg14dCases = avg14M[3];
+    matchedCount++;
+  } else if (dailyAvgOnlyM) {
+    s.kpi.avg14dCases = dailyAvgOnlyM[1];
     matchedCount++;
   }
 
@@ -1309,16 +1329,29 @@ function parsePortalPageText(rawText, targetState) {
   }
 
   // Over 1M & 0-1M
+  let over1mNum = 0, over1mAmtNum = 0, under1mNum = 0, under1mAmtNum = 0;
   const over1M = text.match(/คดีมูลค่าเกิน 1 ล้านบาท\s*\n+\s*([\d,]+)\s*เรื่อง\s*\n+\s*สัดส่วน\s*[\d.]+%\s*ของคดีทั้งหมด\s*·\s*([\d.,]+)\s*ล้านบาท/);
   if (over1M) {
     s.kpi.over1mVal = over1M[1];
     s.kpi.over1mDmg = over1M[2];
+    over1mNum = parseInt(over1M[1].replace(/,/g, ''), 10) || 0;
+    over1mAmtNum = parseFloat(over1M[2].replace(/,/g, '')) || 0;
     matchedCount++;
   }
   const under1M = text.match(/คดีมูลค่า 0[–-]1 ล้านบาท\s*\n+\s*([\d,]+)\s*เรื่อง\s*\n+\s*สัดส่วน\s*[\d.]+%\s*ของคดีทั้งหมด\s*·\s*([\d.,]+)\s*ล้านบาท/);
   if (under1M) {
     s.kpi.under1mSub = `0–1 ล.: ${under1M[1]} เรื่อง (${under1M[2]} ล.)`;
+    under1mNum = parseInt(under1M[1].replace(/,/g, ''), 10) || 0;
+    under1mAmtNum = parseFloat(under1M[2].replace(/,/g, '')) || 0;
     matchedCount++;
+  }
+
+  // Fallback for totalCases & damageVal from Over 1M + 0-1M if needed
+  if (!casesM && (over1mNum + under1mNum > 0)) {
+    s.kpi.totalCases = over1mNum + under1mNum;
+  }
+  if (!dmgM && (over1mAmtNum + under1mAmtNum > 0)) {
+    s.kpi.damageVal = (over1mAmtNum + under1mAmtNum).toFixed(1);
   }
 
   // ICCS categories
@@ -1352,26 +1385,26 @@ function parsePortalPageText(rawText, targetState) {
     matchedCount++;
   }
 
-  // Gender
-  const femM = text.match(/หญิง\s*([\d.]+)%\s*\((\d+)\)/);
-  const maleM = text.match(/ชาย\s*([\d.]+)%\s*\((\d+)\)/);
-  if (femM) { s.demographics.femalePct = parseFloat(femM[1]); s.demographics.femaleCount = parseInt(femM[2], 10); matchedCount++; }
-  if (maleM) { s.demographics.malePct = parseFloat(maleM[1]); s.demographics.maleCount = parseInt(maleM[2], 10); matchedCount++; }
+  // Gender (supports commas in counts like 5,472)
+  const femM = text.match(/หญิง\s*([\d.]+)%\s*\(([\d,]+)\)/);
+  const maleM = text.match(/ชาย\s*([\d.]+)%\s*\(([\d,]+)\)/);
+  if (femM) { s.demographics.femalePct = parseFloat(femM[1]); s.demographics.femaleCount = parseInt(femM[2].replace(/,/g, ''), 10); matchedCount++; }
+  if (maleM) { s.demographics.malePct = parseFloat(maleM[1]); s.demographics.maleCount = parseInt(maleM[2].replace(/,/g, ''), 10); matchedCount++; }
 
-  // Ages
+  // Ages (supports commas in counts like 2,185)
   const ageRes = [
-    /<18\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
-    /18[–-]25\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
-    /26[–-]30\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
-    /31[–-]40\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
-    /41[–-]50\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
-    /51[–-]60\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/,
-    /61\+\s*ปี\s*\n*\s*(\d+)\s*\(([\d.]+)%\)/
+    /<18\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
+    /18[–-]25\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
+    /26[–-]30\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
+    /31[–-]40\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
+    /41[–-]50\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
+    /51[–-]60\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/,
+    /61\+\s*ปี\s*\n*\s*([\d,]+)\s*\(([\d.]+)%\)/
   ];
   ageRes.forEach((re, idx) => {
     const m = text.match(re);
     if (m) {
-      s.ages[idx].count = parseInt(m[1], 10);
+      s.ages[idx].count = parseInt(m[1].replace(/,/g, ''), 10);
       s.ages[idx].pct = parseFloat(m[2]);
       matchedCount++;
     }
