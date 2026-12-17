@@ -1287,27 +1287,38 @@ function parsePortalPageText(rawText, targetState) {
   const text = rawText.replace(/\r/g, '');
   let matchedCount = 0;
 
-  // Detect period mode from text
-  if (/จำนวนคดี\s*·\s*ย้อนหลัง\s*7\s*วัน|ย้อนหลัง\s*7\s*วัน\s*\n/.test(text)) {
+  // Detect period mode strictly from card titles (NOT the top navigation tab buttons!)
+  if (/(?:จำนวนคดี|ประเภทคดี\s*ICCS|ช่องทางที่คนร้ายติดต่อ)\s*·\s*ย้อนหลัง\s*7\s*วัน/.test(text)) {
     s.periodMode = '7d';
     s.badgeType = 'รายงานข้อมูลย้อนหลัง 7 วัน';
     s.dateHeaderLabel = 'รอบรายงานข้อมูล';
-  } else if (/จำนวนคดี\s*·\s*ย้อนหลัง\s*14\s*วัน|ย้อนหลัง\s*14\s*วัน\s*\n/.test(text)) {
+  } else if (/(?:จำนวนคดี|ประเภทคดี\s*ICCS|ช่องทางที่คนร้ายติดต่อ)\s*·\s*ย้อนหลัง\s*14\s*วัน/.test(text)) {
     s.periodMode = '14d';
     s.badgeType = 'รายงานข้อมูลย้อนหลัง 14 วัน';
     s.dateHeaderLabel = 'รอบรายงานข้อมูล';
+  } else if (/(?:จำนวนคดี|ประเภทคดี\s*ICCS|ช่องทางที่คนร้ายติดต่อ)\s*·\s*วันที่\s+\d{1,2}/.test(text)) {
+    s.periodMode = 'daily';
+    s.badgeType = 'รายงานข้อมูลประจำวัน';
+    s.dateHeaderLabel = 'ข้อมูลสถิติประจำวันที่';
   }
 
-  // Date or date range
+  // Date or date range (prefer daily card date when in daily mode)
+  const cardDateM = text.match(/(?:จำนวนคดี|ประเภทคดี\s*ICCS|ช่องทางที่คนร้ายติดต่อ)\s*·\s*วันที่\s+(\d{1,2})\s+([ก-ฮ.]+)\s+(\d{4})/);
   const rangeM = text.match(/(\d{1,2}\s*(?:[ก-ฮ.]+\s*(?:\d{4}\s*)?)?[–-]\s*\d{1,2}\s+[ก-ฮ.]+\s+\d{4})/);
   const dateM = text.match(/วันที่\s+(\d{1,2})\s+([ก-ฮ.]+)\s+(\d{4})/);
-  if (rangeM) {
+  if (s.periodMode === 'daily' && (cardDateM || dateM)) {
+    const dm = cardDateM || dateM;
+    s.dateShort = `${dm[1]} ${dm[2]} ${dm[3]}`;
+    s.dateFull = `${dm[1]} ${THAI_MONTH_FULL[dm[2]] || dm[2]} ${dm[3]}`;
+    matchedCount++;
+  } else if (rangeM && s.periodMode !== 'daily') {
     s.dateShort = rangeM[1].replace(/\s+/g, ' ').trim();
     s.dateFull = s.dateShort;
     matchedCount++;
-  } else if (dateM) {
-    s.dateShort = `${dateM[1]} ${dateM[2]} ${dateM[3]}`;
-    s.dateFull = `${dateM[1]} ${THAI_MONTH_FULL[dateM[2]] || dateM[2]} ${dateM[3]}`;
+  } else if (cardDateM || dateM) {
+    const dm = cardDateM || dateM;
+    s.dateShort = `${dm[1]} ${dm[2]} ${dm[3]}`;
+    s.dateFull = `${dm[1]} ${THAI_MONTH_FULL[dm[2]] || dm[2]} ${dm[3]}`;
     matchedCount++;
   }
 
