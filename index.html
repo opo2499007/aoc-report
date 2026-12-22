@@ -776,24 +776,50 @@ function setCloudStatusUI(text, detailText) {
   if (det && detailText) det.textContent = detailText;
 }
 
+function stripLargeImagesForSheet(rec) {
+  const copy = cloneState(rec);
+  if (Array.isArray(copy.notable)) {
+    copy.notable = copy.notable.map(n => ({
+      ...n,
+      thumb: '' // Google Sheets cell limit is 50,000 chars; omit base64 images when syncing
+    }));
+  }
+  return copy;
+}
+
+function restoreThumbsAfterCloud(item, existingLocal) {
+  if (!item || !Array.isArray(item.notable)) return item;
+  item.notable = item.notable.map((n, idx) => ({
+    ...n,
+    thumb: (n.thumb && n.thumb.length > 20)
+      ? n.thumb
+      : (existingLocal?.notable?.[idx]?.thumb || DEFAULT_STATE.notable[idx]?.thumb || '')
+  }));
+  return item;
+}
+
 async function pushRecordsToCloud(records) {
   const url = getCloudUrl();
   if (!url || !records || records.length === 0) return false;
   setCloudStatusUI('กำลังบันทึก Sheets...', 'สถานะ: กำลังส่งข้อมูลขึ้น Google Sheets...');
   try {
+    const lightRecords = records.map(stripLargeImagesForSheet);
     const res = await fetch(url, {
       method: 'POST',
+      redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ records })
+      body: JSON.stringify({ records: lightRecords })
     });
-    const data = await res.json();
+    const text = await res.text();
+    const data = JSON.parse(text);
     if (data && data.ok) {
       const count = getDailyHistoryList().length;
       setCloudStatusUI(`Sheets (${count} วัน)`, `สถานะ: ซิงก์กับ Google Sheets ล่าสุดเรียบร้อย (รวม ${count} วัน)`);
       return true;
     }
+    throw new Error(data?.error || 'unexpected response');
   } catch (e) {
-    setCloudStatusUI('ซิงก์ไม่สำเร็จ', 'สถานะ: เชื่อมต่อ Google Sheets ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Web App (Anyone)');
+    setCloudStatusUI('ซิงก์ไม่สำเร็จ', 'สถานะ: ส่งข้อมูลขึ้น Google Sheets ไม่สำเร็จ (กรุณาใช้งานบนเว็บ GitHub Pages และตั้งสิทธิ์ Web App เป็น "ทุกคน")');
   }
   return false;
 }
@@ -806,24 +832,28 @@ async function syncFromCloud(silent) {
   }
   setCloudStatusUI('กำลังดึง Sheets...', 'สถานะ: กำลังดึงข้อมูลรายวันจาก Google Sheets...');
   try {
-    const res = await fetch(url);
-    const data = await res.json();
+    const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+    const text = await res.text();
+    const data = JSON.parse(text);
     if (data && data.ok && Array.isArray(data.records)) {
       const raw = localStorage.getItem(DAILY_HISTORY_KEY);
       const hist = raw ? JSON.parse(raw) : {};
       data.records.forEach(item => {
-        if (item && item.dateShort) hist[item.dateShort] = item;
+        if (item && item.dateShort) {
+          hist[item.dateShort] = restoreThumbsAfterCloud(item, hist[item.dateShort]);
+        }
       });
       localStorage.setItem(DAILY_HISTORY_KEY, JSON.stringify(hist));
-      pushRecordsToCloud([snap]);
       const allList = getDailyHistoryList();
       renderDailyHistoryList();
       if (REPORT_STATE.periodMode === 'custom') renderCustomRangeControls();
       setCloudStatusUI(`Sheets (${allList.length} วัน)`, `สถานะ: เชื่อมต่อ Google Sheets แล้ว (พบข้อมูลสะสม ${allList.length} วัน)`);
       if (!silent) showToast(`ซิงก์ข้อมูลจาก Google Sheets สำเร็จ (${allList.length} วัน)`);
+    } else {
+      throw new Error('invalid payload');
     }
   } catch (e) {
-    setCloudStatusUI('ซิงก์ไม่สำเร็จ', 'สถานะ: ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ กรุณาตรวจสอบลิงก์หรือสิทธิ์การเข้าถึง');
+    setCloudStatusUI('ซิงก์ไม่สำเร็จ', 'สถานะ: ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ กรุณาทดสอบเปิดลิงก์ในแท็บใหม่ว่าขึ้น {"ok":true,...} หรือไม่');
     if (!silent) showToast('เชื่อมต่อ Google Sheets ไม่สำเร็จ');
   }
 }
