@@ -115,6 +115,40 @@
     </div>
   </header>
 
+  <!-- Custom Date Range Picker Bar (shown when กำหนดเอง is selected) -->
+  <div id="custom-range-bar" class="no-print hidden bg-slate-800 border-b border-slate-700 text-white shadow-md">
+    <div class="max-w-[1440px] mx-auto px-4 py-2.5 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="inline-flex items-center gap-1.5 font-bold text-amber-300">
+            <i data-lucide="calendar-range" class="w-4 h-4"></i>
+            <span>เลือกห้วงวันที่จากข้อมูลรายวันที่บันทึกไว้:</span>
+          </span>
+          <label class="inline-flex items-center gap-1.5">
+            <span class="text-slate-300">ตั้งแต่</span>
+            <select id="custom-date-from" class="rounded-lg bg-slate-900 border border-slate-600 text-white px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+          </label>
+          <label class="inline-flex items-center gap-1.5">
+            <span class="text-slate-300">ถึง</span>
+            <select id="custom-date-to" class="rounded-lg bg-slate-900 border border-slate-600 text-white px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+          </label>
+          <span id="custom-range-summary" class="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[11px] font-semibold">เลือก 0 วัน</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btn-custom-select-all" type="button" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-semibold cursor-pointer">เลือกทั้งหมด</button>
+          <button id="btn-custom-apply-range" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold cursor-pointer shadow-xs">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+            <span>แสดงข้อมูลห้วงนี้</span>
+          </button>
+          <button id="btn-custom-open-edit" type="button" class="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/40 text-amber-200 text-[11px] font-semibold cursor-pointer">แก้ไขข้อความ/ภาพเพิ่ม</button>
+        </div>
+      </div>
+      <div id="custom-date-chips" class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <!-- Individual saved date toggle chips rendered by JS -->
+      </div>
+    </div>
+  </div>
+
   <!-- Main 16:9 Infographic Poster -->
   <main class="max-w-[1440px] mx-auto px-3 sm:px-4 pt-4">
     <div id="infographic-poster" class="poster-bg rounded-2xl border border-slate-200 shadow-xl px-5 py-3 xl:aspect-[16/9] flex flex-col justify-between gap-2">
@@ -667,11 +701,28 @@ function savePeriodState(state) {
   } catch (e) {}
 }
 
+const THAI_MONTH_NUM = {
+  'ม.ค.': 1, 'ก.พ.': 2, 'มี.ค.': 3, 'เม.ย.': 4, 'พ.ค.': 5, 'มิ.ย.': 6,
+  'ก.ค.': 7, 'ส.ค.': 8, 'ก.ย.': 9, 'ต.ค.': 10, 'พ.ย.': 11, 'ธ.ค.': 12,
+  'มกราคม': 1, 'กุมภาพันธ์': 2, 'มีนาคม': 3, 'เมษายน': 4, 'พฤษภาคม': 5, 'มิถุนายน': 6,
+  'กรกฎาคม': 7, 'สิงหาคม': 8, 'กันยายน': 9, 'ตุลาคม': 10, 'พฤศจิกายน': 11, 'ธันวาคม': 12
+};
+
+function parseThaiDateSortKey(dateStr) {
+  const m = String(dateStr || '').match(/(\d{1,2})\s+([ก-ฮ.]+)\s+(\d{4})/);
+  if (!m) return 0;
+  const day = parseInt(m[1], 10);
+  const mon = THAI_MONTH_NUM[m[2]] || 0;
+  let year = parseInt(m[3], 10);
+  if (year < 100) year += 2500;
+  return year * 10000 + mon * 100 + day;
+}
+
 function getDailyHistoryList() {
   try {
     const raw = localStorage.getItem(DAILY_HISTORY_KEY);
     const hist = raw ? JSON.parse(raw) : {};
-    return Object.values(hist);
+    return Object.values(hist).sort((a, b) => parseThaiDateSortKey(a.dateShort || a.dateFull) - parseThaiDateSortKey(b.dateShort || b.dateFull));
   } catch (e) { return []; }
 }
 
@@ -742,17 +793,33 @@ function parseNum(v) {
   return isNaN(n) ? 0 : n;
 }
 
-function buildCumulativeFromHistory(mode) {
+function parseChannelPair(str) {
+  const s = String(str || '');
+  const cntM = s.match(/([\d,]+)/);
+  const amtM = s.match(/\(([\d.,]+)\s*ล\./);
+  return {
+    cnt: cntM ? parseInt(cntM[1].replace(/,/g, ''), 10) : 0,
+    amt: amtM ? parseFloat(amtM[1].replace(/,/g, '')) : 0
+  };
+}
+
+function buildCumulativeFromHistory(mode, customSlice) {
   const list = getDailyHistoryList();
   if (list.length === 0) return null;
   const limit = mode === '7d' ? 7 : (mode === '14d' ? 14 : list.length);
-  const slice = list.slice(-limit);
+  const slice = (Array.isArray(customSlice) && customSlice.length > 0) ? customSlice : list.slice(-limit);
   const base = cloneState(slice[slice.length - 1]);
   base.periodMode = mode;
-  base.dateHeaderLabel = 'รอบรายงานข้อมูล';
-  base.badgeType = mode === '7d' ? 'รายงานข้อมูลย้อนหลัง 7 วัน' : (mode === '14d' ? 'รายงานข้อมูลย้อนหลัง 14 วัน' : 'รายงานข้อมูลสะสม');
-  base.dateFull = slice.length > 1 ? `${slice[0].dateShort} – ${slice[slice.length - 1].dateShort} (สะสม ${slice.length} วัน)` : slice[0].dateFull;
-  base.dateShort = slice.length > 1 ? `${slice[0].dateShort}–${slice[slice.length - 1].dateShort}` : slice[0].dateShort;
+  base.dateHeaderLabel = slice.length === 1 ? 'ข้อมูลสถิติประจำวันที่' : 'รอบรายงานข้อมูล';
+  base.badgeType = mode === '7d'
+    ? 'รายงานข้อมูลย้อนหลัง 7 วัน'
+    : (mode === '14d' ? 'รายงานข้อมูลย้อนหลัง 14 วัน' : (slice.length > 1 ? `รายงานสะสม ${slice.length} วัน` : 'รายงานข้อมูลประจำวัน'));
+  base.dateFull = slice.length > 1
+    ? `${slice[0].dateShort} – ${slice[slice.length - 1].dateShort} (${slice.length} วัน)`
+    : slice[0].dateFull;
+  base.dateShort = slice.length > 1
+    ? `${slice[0].dateShort}–${slice[slice.length - 1].dateShort}`
+    : slice[0].dateShort;
 
   const totalCases = slice.reduce((sum, d) => sum + (Number(d.kpi.totalCases) || 0), 0);
   const totalDmg = slice.reduce((sum, d) => sum + parseNum(d.kpi.damageVal), 0);
@@ -816,6 +883,28 @@ function buildCumulativeFromHistory(mode) {
     };
   });
 
+  // Aggregate perpetrator contact channels across selected days
+  base.channels = (base.channels || []).map((ch, idx) => {
+    let sumCnt = 0;
+    let sumAmt = 0;
+    slice.forEach(day => {
+      const p = parseChannelPair(day.channels?.[idx]?.count);
+      sumCnt += p.cnt;
+      sumAmt += p.amt;
+    });
+    const amtStr = sumAmt >= 100 ? sumAmt.toFixed(1) : sumAmt.toFixed(2);
+    return { ...ch, count: `${sumCnt.toLocaleString('en-US')} (${amtStr} ล.)` };
+  });
+
+  // Note: clear single-day delta label when showing multi-day custom sum
+  if (slice.length > 1) {
+    base.kpi.totalDelta = `รวม ${slice.length} วัน`;
+    base.kpi.prevCases = `เฉลี่ย ${Math.round(totalCases / slice.length).toLocaleString('en-US')}/วัน`;
+    base.kpi.damageDelta = `เฉลี่ย ${(totalDmg / slice.length).toFixed(1)} ล./วัน`;
+    base.kpi.prevDamage = '-';
+    base.kpi.vs14dPct = `${slice.length} วัน`;
+  }
+
   return base;
 }
 
@@ -846,6 +935,70 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+
+let selectedCustomKeys = new Set();
+
+function syncCustomSelectionSummary() {
+  const sumEl = document.getElementById('custom-range-summary');
+  if (sumEl) sumEl.textContent = `เลือก ${selectedCustomKeys.size} วัน`;
+  document.querySelectorAll('.custom-chip-btn').forEach(btn => {
+    const on = selectedCustomKeys.has(btn.dataset.dateKey);
+    btn.className = `custom-chip-btn px-2.5 py-0.5 rounded-full border text-[11px] font-semibold cursor-pointer transition ${
+      on ? 'bg-sky-500 border-sky-400 text-white shadow-xs' : 'bg-slate-900 border-slate-600 text-slate-400 hover:text-white'
+    }`;
+  });
+}
+
+function renderCustomRangeControls() {
+  const list = getDailyHistoryList();
+  const fromSel = document.getElementById('custom-date-from');
+  const toSel = document.getElementById('custom-date-to');
+  const chipsWrap = document.getElementById('custom-date-chips');
+  if (!fromSel || !toSel || !chipsWrap) return;
+
+  if (list.length === 0) {
+    fromSel.innerHTML = '<option value="">ยังไม่มีข้อมูล</option>';
+    toSel.innerHTML = '<option value="">ยังไม่มีข้อมูล</option>';
+    chipsWrap.innerHTML = '<span class="text-amber-300 text-[11px]">ยังไม่มีข้อมูลรายวันสะสม — กรุณาบันทึกข้อมูลในโหมด "ประจำวัน" อย่างน้อย 1 วันครับ</span>';
+    syncCustomSelectionSummary();
+    return;
+  }
+
+  const keys = list.map(d => d.dateShort);
+  const prevFrom = fromSel.value && keys.includes(fromSel.value) ? fromSel.value : keys[0];
+  const prevTo = toSel.value && keys.includes(toSel.value) ? toSel.value : keys[keys.length - 1];
+
+  const opts = list.map(d => `<option value="${escapeHtml(d.dateShort)}">${escapeHtml(d.dateShort)} (${Number(d.kpi?.totalCases || 0).toLocaleString('en-US')} เรื่อง)</option>`).join('');
+  fromSel.innerHTML = opts;
+  toSel.innerHTML = opts;
+  fromSel.value = prevFrom;
+  toSel.value = prevTo;
+
+  if (selectedCustomKeys.size === 0 || [...selectedCustomKeys].some(k => !keys.includes(k))) {
+    selectedCustomKeys = new Set(keys);
+  }
+
+  chipsWrap.innerHTML = '<span class="text-slate-400 text-[10.5px] mr-1">ติ๊กเลือก/ไม่เลือกวัน:</span>' + list.map(d => `
+    <button type="button" data-date-key="${escapeHtml(d.dateShort)}" class="custom-chip-btn px-2.5 py-0.5 rounded-full border text-[11px] font-semibold cursor-pointer transition">
+      ${escapeHtml(d.dateShort)}
+    </button>
+  `).join('');
+
+  chipsWrap.querySelectorAll('.custom-chip-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.dateKey;
+      if (selectedCustomKeys.has(k)) {
+        if (selectedCustomKeys.size > 1) selectedCustomKeys.delete(k);
+      } else {
+        selectedCustomKeys.add(k);
+      }
+      syncCustomSelectionSummary();
+    });
+  });
+
+  syncCustomSelectionSummary();
+}
+
 function renderAll() {
   const s = REPORT_STATE;
   const pMode = s.periodMode || 'daily';
@@ -856,6 +1009,15 @@ function renderAll() {
     const active = btn.dataset.period === pMode;
     btn.className = `period-btn px-2.5 py-1.5 rounded-md transition cursor-pointer ${active ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-300 hover:text-white'}`;
   });
+  const rangeBar = document.getElementById('custom-range-bar');
+  if (rangeBar) {
+    if (pMode === 'custom') {
+      rangeBar.classList.remove('hidden');
+      renderCustomRangeControls();
+    } else {
+      rangeBar.classList.add('hidden');
+    }
+  }
 
   document.getElementById('toolbar-subtitle').textContent = `${s.badgeType} · ${s.dateFull} · กดเลือกห้วงเวลา ป้อนข้อมูล หรือส่งออก PNG / PDF (16:9)`;
   document.getElementById('poster-date-header-label').textContent = hdrLabel;
@@ -867,13 +1029,15 @@ function renderAll() {
   // KPIs
   document.getElementById('kpi-total-cases').textContent = Number(s.kpi.totalCases).toLocaleString('en-US');
   const totalSub = document.getElementById('kpi-total-sub');
-  totalSub.textContent = `${s.kpi.totalDelta} (${compareWord} ${s.kpi.prevCases})`;
-  totalSub.className = `kpi-sub text-[10px] font-semibold ${String(s.kpi.totalDelta).includes('▲') ? 'text-rose-600' : 'text-emerald-600'}`;
+  const isCustomCountLabel = String(s.kpi.totalDelta || '').startsWith('รวม ');
+  totalSub.textContent = isCustomCountLabel ? `${s.kpi.totalDelta} (${s.kpi.prevCases})` : `${s.kpi.totalDelta} (${compareWord} ${s.kpi.prevCases})`;
+  totalSub.className = `kpi-sub text-[10px] font-semibold ${isCustomCountLabel ? 'text-sky-600' : (String(s.kpi.totalDelta).includes('▲') ? 'text-rose-600' : 'text-emerald-600')}`;
 
   document.getElementById('kpi-dmg-val').textContent = s.kpi.damageVal;
   const dmgSub = document.getElementById('kpi-dmg-sub');
-  dmgSub.textContent = `${s.kpi.damageDelta} (${compareWord} ${s.kpi.prevDamage} ล.)`;
-  dmgSub.className = `kpi-sub text-[10px] font-semibold ${String(s.kpi.damageDelta).includes('▲') ? 'text-rose-600' : 'text-emerald-600'}`;
+  const isCustomDmgLabel = String(s.kpi.damageDelta || '').startsWith('เฉลี่ย ');
+  dmgSub.textContent = isCustomDmgLabel ? s.kpi.damageDelta : `${s.kpi.damageDelta} (${compareWord} ${s.kpi.prevDamage} ล.)`;
+  dmgSub.className = `kpi-sub text-[10px] font-semibold ${isCustomDmgLabel ? 'text-sky-600' : (String(s.kpi.damageDelta).includes('▲') ? 'text-rose-600' : 'text-emerald-600')}`;
 
   const vs14 = document.getElementById('kpi-14d-pct');
   vs14.textContent = s.kpi.vs14dPct;
@@ -1662,7 +1826,18 @@ document.addEventListener('DOMContentLoaded', () => {
       savePeriodState(REPORT_STATE);
       const map = loadPeriodMap();
       const missingAlert = document.getElementById('period-missing-alert');
-      if (map[mode]) {
+      if (mode === 'custom') {
+        if (map.custom) {
+          REPORT_STATE = map.custom;
+        } else {
+          REPORT_STATE.periodMode = 'custom';
+          REPORT_STATE.badgeType = preset.badge;
+          REPORT_STATE.dateHeaderLabel = preset.header;
+        }
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
+        renderAll();
+        showToast('เลือกห้วงวันที่จากแถบด้านบนแล้วกด "แสดงข้อมูลห้วงนี้" ได้เลยครับ');
+      } else if (map[mode]) {
         REPORT_STATE = map[mode];
         if (missingAlert) missingAlert.classList.add('hidden');
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
@@ -1685,6 +1860,50 @@ document.addEventListener('DOMContentLoaded', () => {
         if (missingAlert && mode !== 'daily') missingAlert.classList.remove('hidden');
       }
     });
+  });
+
+  
+  const updateChipsFromDropdowns = () => {
+    const list = getDailyHistoryList();
+    const fromVal = document.getElementById('custom-date-from').value;
+    const toVal = document.getElementById('custom-date-to').value;
+    const i1 = list.findIndex(d => d.dateShort === fromVal);
+    const i2 = list.findIndex(d => d.dateShort === toVal);
+    if (i1 === -1 || i2 === -1) return;
+    const start = Math.min(i1, i2);
+    const end = Math.max(i1, i2);
+    selectedCustomKeys = new Set(list.slice(start, end + 1).map(d => d.dateShort));
+    syncCustomSelectionSummary();
+  };
+
+  document.getElementById('custom-date-from')?.addEventListener('change', updateChipsFromDropdowns);
+  document.getElementById('custom-date-to')?.addEventListener('change', updateChipsFromDropdowns);
+
+  document.getElementById('btn-custom-select-all')?.addEventListener('click', () => {
+    const list = getDailyHistoryList();
+    if (list.length === 0) return;
+    selectedCustomKeys = new Set(list.map(d => d.dateShort));
+    document.getElementById('custom-date-from').value = list[0].dateShort;
+    document.getElementById('custom-date-to').value = list[list.length - 1].dateShort;
+    syncCustomSelectionSummary();
+  });
+
+  document.getElementById('btn-custom-apply-range')?.addEventListener('click', () => {
+    const list = getDailyHistoryList();
+    const chosen = list.filter(d => selectedCustomKeys.has(d.dateShort));
+    if (chosen.length === 0) {
+      showToast('กรุณาเลือกอย่างน้อย 1 วันครับ');
+      return;
+    }
+    REPORT_STATE = buildCumulativeFromHistory('custom', chosen);
+    savePeriodState(REPORT_STATE);
+    renderAll();
+    showToast(`แสดงข้อมูลสะสมห้วงที่เลือก (${chosen.length} วัน) เรียบร้อยแล้ว`);
+  });
+
+  document.getElementById('btn-custom-open-edit')?.addEventListener('click', () => {
+    openModal();
+    document.getElementById('tab-btn-stats').click();
   });
 
   const btnCalcCum = document.getElementById('btn-calc-cumulative');
