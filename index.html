@@ -1862,6 +1862,12 @@ function collectDraftFromForms() {
   d.demographics.malePct = parseFloat(document.getElementById('inp-male-pct').value) || 0;
   d.demographics.maleCount = parseInt(document.getElementById('inp-male-cnt').value, 10) || 0;
 
+  // หากบันทึกเป็นรายวัน / 7 วัน / 14 วัน หรือมีข้อมูลเพศ/ช่วงอายุ ให้แสดงกล่องเพศและช่วงอายุตามปกติ
+  if (d.periodMode !== 'custom' || (d.demographics.femaleCount + d.demographics.maleCount) > 0) {
+    delete d.tactics;
+    delete d.tacticsBadge;
+  }
+
   document.querySelectorAll('[data-iccs-idx]').forEach(el => {
     const idx = parseInt(el.dataset.iccsIdx, 10);
     const field = el.dataset.field;
@@ -1921,6 +1927,8 @@ const THAI_MONTH_FULL = {
 
 function parsePortalPageText(rawText, targetState) {
   const s = cloneState(targetState);
+  delete s.tactics;
+  delete s.tacticsBadge;
   const text = rawText.replace(/\r/g, '');
   let matchedCount = 0;
 
