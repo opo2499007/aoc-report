@@ -107,6 +107,10 @@
           <i data-lucide="file-text" class="w-4 h-4"></i>
           <span id="export-pdf-label">บันทึกเป็น PDF (16:9)</span>
         </button>
+        <button id="btn-cloud-status" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs border border-slate-700 transition cursor-pointer" title="ตั้งค่าหรือซิงก์ข้อมูลกับ Google Sheets">
+          <i data-lucide="cloud" class="w-4 h-4 text-sky-400"></i>
+          <span id="cloud-status-label">ยังไม่เชื่อม Sheets</span>
+        </button>
         <button id="btn-print" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs sm:text-sm border border-slate-700 transition cursor-pointer">
           <i data-lucide="printer" class="w-4 h-4"></i>
           <span>พิมพ์</span>
@@ -126,11 +130,11 @@
           </span>
           <label class="inline-flex items-center gap-1.5">
             <span class="text-slate-300">ตั้งแต่</span>
-            <select id="custom-date-from" class="rounded-lg bg-slate-900 border border-slate-600 text-white px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+            <input id="custom-date-from" type="date" style="color-scheme: dark;" class="rounded-lg bg-slate-900 border border-slate-600 text-white px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer" />
           </label>
           <label class="inline-flex items-center gap-1.5">
             <span class="text-slate-300">ถึง</span>
-            <select id="custom-date-to" class="rounded-lg bg-slate-900 border border-slate-600 text-white px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+            <input id="custom-date-to" type="date" style="color-scheme: dark;" class="rounded-lg bg-slate-900 border border-slate-600 text-white px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer" />
           </label>
           <span id="custom-range-summary" class="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[11px] font-semibold">เลือก 0 วัน</span>
         </div>
@@ -556,6 +560,30 @@
                   <!-- Rendered by JS -->
                 </div>
               </div>
+
+              <!-- Google Sheets Cloud Sync Panel -->
+              <div class="rounded-xl border border-indigo-200 p-3 space-y-2.5 bg-indigo-50/60">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="font-bold text-indigo-950 flex items-center gap-1.5">
+                      <i data-lucide="cloud" class="w-4 h-4 text-indigo-600"></i>
+                      <span>เก็บข้อมูลถาวรบน Google Sheets (ซิงก์ข้ามเครื่องอัตโนมัติ)</span>
+                    </h4>
+                    <p class="text-[11px] text-indigo-800">วางลิงก์ Web App จาก Google Apps Script เพื่อเก็บข้อมูลรายวันลงชีตทุกครั้งที่บันทึก และดึงกลับมาดูย้อนหลังได้ทุกเครื่อง</p>
+                  </div>
+                  <button id="btn-copy-gas" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-indigo-300 bg-white hover:bg-indigo-100 text-[11px] font-bold text-indigo-700 cursor-pointer">
+                    <i data-lucide="copy" class="w-3 h-3"></i>
+                    <span>คัดลอกโค้ด Apps Script</span>
+                  </button>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input id="inp-cloud-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <button id="btn-save-cloud-url" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer shrink-0 shadow-xs">
+                    บันทึก &amp; ซิงก์ทันที
+                  </button>
+                </div>
+                <p id="cloud-sync-detail" class="text-[11px] text-slate-600">สถานะ: ยังไม่ได้ตั้งค่าลิงก์ Google Sheets</p>
+              </div>
             </div>
           </div>
         </div>
@@ -676,6 +704,130 @@ const DEFAULT_STATE = {
 };
 
 
+
+// หากต้องการฝังลิงก์ Google Apps Script ถาวรในไฟล์ HTML (ไม่ต้องวางใหม่เมื่อเปิดเครื่องอื่น) ให้ใส่ URL ตรงนี้:
+const DEFAULT_CLOUD_SYNC_URL = '';
+const CLOUD_URL_KEY = 'aoc_portal_cloud_url_v1';
+
+const GAS_SCRIPT_TEMPLATE = `function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('DailyReports') || ss.insertSheet('DailyReports');
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['date_short', 'date_full', 'total_cases', 'damage_mb', 'payload_json', 'updated_at']);
+  }
+  var rows = sheet.getDataRange().getValues();
+  var records = [];
+  for (var i = 1; i < rows.length; i++) {
+    if (rows[i][4]) {
+      try { records.push(JSON.parse(rows[i][4])); } catch (err) {}
+    }
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, records: records }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('DailyReports') || ss.insertSheet('DailyReports');
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['date_short', 'date_full', 'total_cases', 'damage_mb', 'payload_json', 'updated_at']);
+  }
+  var body = JSON.parse(e.postData.contents);
+  var items = Array.isArray(body.records) ? body.records : (body.record ? [body.record] : []);
+  var rows = sheet.getDataRange().getValues();
+  var rowMap = {};
+  for (var i = 1; i < rows.length; i++) {
+    rowMap[String(rows[i][0])] = i + 1;
+  }
+  var now = new Date().toISOString();
+  items.forEach(function(item) {
+    if (!item || !item.dateShort) return;
+    var rowData = [
+      item.dateShort,
+      item.dateFull || item.dateShort,
+      Number(item.kpi && item.kpi.totalCases || 0),
+      String(item.kpi && item.kpi.damageVal || ''),
+      JSON.stringify(item),
+      now
+    ];
+    if (rowMap[item.dateShort]) {
+      sheet.getRange(rowMap[item.dateShort], 1, 1, 6).setValues([rowData]);
+    } else {
+      sheet.appendRow(rowData);
+      rowMap[item.dateShort] = sheet.getLastRow();
+    }
+  });
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, saved: items.length }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+function getCloudUrl() {
+  try {
+    return (localStorage.getItem(CLOUD_URL_KEY) || DEFAULT_CLOUD_SYNC_URL || '').trim();
+  } catch (e) {
+    return (DEFAULT_CLOUD_SYNC_URL || '').trim();
+  }
+}
+
+function setCloudStatusUI(text, detailText) {
+  const lbl = document.getElementById('cloud-status-label');
+  if (lbl) lbl.textContent = text;
+  const det = document.getElementById('cloud-sync-detail');
+  if (det && detailText) det.textContent = detailText;
+}
+
+async function pushRecordsToCloud(records) {
+  const url = getCloudUrl();
+  if (!url || !records || records.length === 0) return false;
+  setCloudStatusUI('กำลังบันทึก Sheets...', 'สถานะ: กำลังส่งข้อมูลขึ้น Google Sheets...');
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ records })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      const count = getDailyHistoryList().length;
+      setCloudStatusUI(`Sheets (${count} วัน)`, `สถานะ: ซิงก์กับ Google Sheets ล่าสุดเรียบร้อย (รวม ${count} วัน)`);
+      return true;
+    }
+  } catch (e) {
+    setCloudStatusUI('ซิงก์ไม่สำเร็จ', 'สถานะ: เชื่อมต่อ Google Sheets ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์ Web App (Anyone)');
+  }
+  return false;
+}
+
+async function syncFromCloud(silent) {
+  const url = getCloudUrl();
+  if (!url) {
+    setCloudStatusUI('ยังไม่เชื่อม Sheets', 'สถานะ: ยังไม่ได้ตั้งค่าลิงก์ Google Sheets');
+    return;
+  }
+  setCloudStatusUI('กำลังดึง Sheets...', 'สถานะ: กำลังดึงข้อมูลรายวันจาก Google Sheets...');
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data && data.ok && Array.isArray(data.records)) {
+      const raw = localStorage.getItem(DAILY_HISTORY_KEY);
+      const hist = raw ? JSON.parse(raw) : {};
+      data.records.forEach(item => {
+        if (item && item.dateShort) hist[item.dateShort] = item;
+      });
+      localStorage.setItem(DAILY_HISTORY_KEY, JSON.stringify(hist));
+      pushRecordsToCloud([snap]);
+      const allList = getDailyHistoryList();
+      renderDailyHistoryList();
+      if (REPORT_STATE.periodMode === 'custom') renderCustomRangeControls();
+      setCloudStatusUI(`Sheets (${allList.length} วัน)`, `สถานะ: เชื่อมต่อ Google Sheets แล้ว (พบข้อมูลสะสม ${allList.length} วัน)`);
+      if (!silent) showToast(`ซิงก์ข้อมูลจาก Google Sheets สำเร็จ (${allList.length} วัน)`);
+    }
+  } catch (e) {
+    setCloudStatusUI('ซิงก์ไม่สำเร็จ', 'สถานะ: ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ กรุณาตรวจสอบลิงก์หรือสิทธิ์การเข้าถึง');
+    if (!silent) showToast('เชื่อมต่อ Google Sheets ไม่สำเร็จ');
+  }
+}
+
 const PERIOD_MAP_KEY = 'aoc_portal_periods_16x9_v1';
 const DAILY_HISTORY_KEY = 'aoc_portal_daily_history_v1';
 
@@ -692,10 +844,13 @@ function savePeriodState(state) {
     map[state.periodMode || 'daily'] = cloneState(state);
     localStorage.setItem(PERIOD_MAP_KEY, JSON.stringify(map));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    if ((state.periodMode || 'daily') === 'daily' && state.dateShort) {
+    const isSingleDate = state.dateShort && !/[–-]/.test(state.dateShort) && parseThaiDateSortKey(state.dateShort) > 0;
+    if (((state.periodMode || 'daily') === 'daily' || isSingleDate) && state.dateShort && !/[–-]/.test(state.dateShort)) {
       const histRaw = localStorage.getItem(DAILY_HISTORY_KEY);
       const hist = histRaw ? JSON.parse(histRaw) : {};
-      hist[state.dateShort] = cloneState(state);
+      const snap = cloneState(state);
+      snap.periodMode = 'daily';
+      hist[state.dateShort] = snap;
       localStorage.setItem(DAILY_HISTORY_KEY, JSON.stringify(hist));
     }
   } catch (e) {}
@@ -716,6 +871,18 @@ function parseThaiDateSortKey(dateStr) {
   let year = parseInt(m[3], 10);
   if (year < 100) year += 2500;
   return year * 10000 + mon * 100 + day;
+}
+
+function thaiDateToIso(dateStr) {
+  const m = String(dateStr || '').match(/(\d{1,2})\s+([ก-ฮ.]+)\s+(\d{4})/);
+  if (!m) return '';
+  const day = String(parseInt(m[1], 10)).padStart(2, '0');
+  const mon = String(THAI_MONTH_NUM[m[2]] || 0).padStart(2, '0');
+  let year = parseInt(m[3], 10);
+  if (year < 100) year += 2500;
+  const adYear = year > 2400 ? year - 543 : year;
+  if (mon === '00') return '';
+  return `${adYear}-${mon}-${day}`;
 }
 
 function getDailyHistoryList() {
@@ -957,30 +1124,26 @@ function renderCustomRangeControls() {
   if (!fromSel || !toSel || !chipsWrap) return;
 
   if (list.length === 0) {
-    fromSel.innerHTML = '<option value="">ยังไม่มีข้อมูล</option>';
-    toSel.innerHTML = '<option value="">ยังไม่มีข้อมูล</option>';
-    chipsWrap.innerHTML = '<span class="text-amber-300 text-[11px]">ยังไม่มีข้อมูลรายวันสะสม — กรุณาบันทึกข้อมูลในโหมด "ประจำวัน" อย่างน้อย 1 วันครับ</span>';
+    fromSel.value = '';
+    toSel.value = '';
+    chipsWrap.innerHTML = '<span class="text-amber-300 text-[11px]">ยังไม่มีข้อมูลรายวันสะสมในเบราว์เซอร์นี้ — กรุณาบันทึกข้อมูลรายวันอย่างน้อย 1 วันครับ</span>';
     syncCustomSelectionSummary();
     return;
   }
 
   const keys = list.map(d => d.dateShort);
-  const prevFrom = fromSel.value && keys.includes(fromSel.value) ? fromSel.value : keys[0];
-  const prevTo = toSel.value && keys.includes(toSel.value) ? toSel.value : keys[keys.length - 1];
-
-  const opts = list.map(d => `<option value="${escapeHtml(d.dateShort)}">${escapeHtml(d.dateShort)} (${Number(d.kpi?.totalCases || 0).toLocaleString('en-US')} เรื่อง)</option>`).join('');
-  fromSel.innerHTML = opts;
-  toSel.innerHTML = opts;
-  fromSel.value = prevFrom;
-  toSel.value = prevTo;
+  const firstIso = thaiDateToIso(keys[0]);
+  const lastIso = thaiDateToIso(keys[keys.length - 1]);
+  if (!fromSel.value) fromSel.value = firstIso;
+  if (!toSel.value) toSel.value = lastIso;
 
   if (selectedCustomKeys.size === 0 || [...selectedCustomKeys].some(k => !keys.includes(k))) {
     selectedCustomKeys = new Set(keys);
   }
 
-  chipsWrap.innerHTML = '<span class="text-slate-400 text-[10.5px] mr-1">ติ๊กเลือก/ไม่เลือกวัน:</span>' + list.map(d => `
+  chipsWrap.innerHTML = `<span class="text-slate-400 text-[10.5px] mr-1">วันที่มีข้อมูลในเครื่องนี้ (${list.length} วัน):</span>` + list.map(d => `
     <button type="button" data-date-key="${escapeHtml(d.dateShort)}" class="custom-chip-btn px-2.5 py-0.5 rounded-full border text-[11px] font-semibold cursor-pointer transition">
-      ${escapeHtml(d.dateShort)}
+      ${escapeHtml(d.dateShort)} (${Number(d.kpi?.totalCases || 0).toLocaleString('en-US')})
     </button>
   `).join('');
 
@@ -1726,6 +1889,49 @@ document.addEventListener('DOMContentLoaded', () => {
   seedDefaultHistoryIfEmpty();
   renderAll();
 
+  // Cloud Sync UI wiring
+  const cloudUrlInp = document.getElementById('inp-cloud-url');
+  if (cloudUrlInp) cloudUrlInp.value = getCloudUrl();
+
+  document.getElementById('btn-cloud-status')?.addEventListener('click', () => {
+    if (getCloudUrl()) {
+      syncFromCloud(false);
+    } else {
+      openModal();
+      document.getElementById('tab-btn-stats').click();
+      setTimeout(() => document.getElementById('inp-cloud-url')?.focus(), 150);
+    }
+  });
+
+  document.getElementById('btn-copy-gas')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(GAS_SCRIPT_TEMPLATE);
+      showToast('คัดลอกโค้ด Google Apps Script แล้ว นำไปวางใน Extensions → Apps Script ได้เลย');
+    } catch (e) {
+      showToast('คัดลอกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+    }
+  });
+
+  document.getElementById('btn-save-cloud-url')?.addEventListener('click', async () => {
+    const val = (document.getElementById('inp-cloud-url')?.value || '').trim();
+    if (!val) {
+      localStorage.removeItem(CLOUD_URL_KEY);
+      setCloudStatusUI('ยังไม่เชื่อม Sheets', 'สถานะ: ยกเลิกการเชื่อมต่อ Google Sheets แล้ว');
+      showToast('ล้างลิงก์ Google Sheets แล้ว');
+      return;
+    }
+    localStorage.setItem(CLOUD_URL_KEY, val);
+    // Push all existing local daily records first, then pull any missing from cloud
+    await pushRecordsToCloud(getDailyHistoryList());
+    await syncFromCloud(false);
+  });
+
+  // Auto-sync from Google Sheets on page load if configured
+  if (getCloudUrl()) {
+    syncFromCloud(true);
+  }
+
+
   const btnExpHist = document.getElementById('btn-export-history');
   if (btnExpHist) {
     btnExpHist.addEventListener('click', () => {
@@ -1863,28 +2069,33 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   
-  const updateChipsFromDropdowns = () => {
+  const updateChipsFromCalendar = () => {
     const list = getDailyHistoryList();
-    const fromVal = document.getElementById('custom-date-from').value;
-    const toVal = document.getElementById('custom-date-to').value;
-    const i1 = list.findIndex(d => d.dateShort === fromVal);
-    const i2 = list.findIndex(d => d.dateShort === toVal);
-    if (i1 === -1 || i2 === -1) return;
-    const start = Math.min(i1, i2);
-    const end = Math.max(i1, i2);
-    selectedCustomKeys = new Set(list.slice(start, end + 1).map(d => d.dateShort));
+    const fromIso = document.getElementById('custom-date-from').value;
+    const toIso = document.getElementById('custom-date-to').value;
+    if (!fromIso && !toIso) return;
+    const lo = fromIso && toIso ? (fromIso <= toIso ? fromIso : toIso) : (fromIso || toIso);
+    const hi = fromIso && toIso ? (fromIso <= toIso ? toIso : fromIso) : (toIso || fromIso);
+    const matched = list.filter(d => {
+      const iso = thaiDateToIso(d.dateShort || d.dateFull);
+      return iso && iso >= lo && iso <= hi;
+    });
+    selectedCustomKeys = new Set(matched.map(d => d.dateShort));
     syncCustomSelectionSummary();
+    if (matched.length === 0) {
+      showToast('ไม่พบข้อมูลรายวันที่บันทึกไว้ในช่วงปฏิทินนี้ครับ');
+    }
   };
 
-  document.getElementById('custom-date-from')?.addEventListener('change', updateChipsFromDropdowns);
-  document.getElementById('custom-date-to')?.addEventListener('change', updateChipsFromDropdowns);
+  document.getElementById('custom-date-from')?.addEventListener('change', updateChipsFromCalendar);
+  document.getElementById('custom-date-to')?.addEventListener('change', updateChipsFromCalendar);
 
   document.getElementById('btn-custom-select-all')?.addEventListener('click', () => {
     const list = getDailyHistoryList();
     if (list.length === 0) return;
     selectedCustomKeys = new Set(list.map(d => d.dateShort));
-    document.getElementById('custom-date-from').value = list[0].dateShort;
-    document.getElementById('custom-date-to').value = list[list.length - 1].dateShort;
+    document.getElementById('custom-date-from').value = thaiDateToIso(list[0].dateShort);
+    document.getElementById('custom-date-to').value = thaiDateToIso(list[list.length - 1].dateShort);
     syncCustomSelectionSummary();
   });
 
