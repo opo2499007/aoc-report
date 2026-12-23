@@ -958,6 +958,7 @@ async function syncFromCloud(silent) {
       const allList = getDailyHistoryList();
       renderDailyHistoryList();
       if (REPORT_STATE.periodMode === 'custom') renderCustomRangeControls();
+      if (REPORT_STATE.periodMode === 'daily') renderDailyPickerControls();
       setCloudStatusUI(`Sheets (${allList.length} วัน)`, `สถานะ: เชื่อมต่อ Google Sheets แล้ว (พบข้อมูลสะสม ${allList.length} วัน)`);
       if (!silent) showToast(`ซิงก์ข้อมูลจาก Google Sheets สำเร็จ (${allList.length} วัน)`);
     } else {
@@ -2211,9 +2212,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const cloudUrlInp = document.getElementById('inp-cloud-url');
   if (cloudUrlInp) cloudUrlInp.value = getCloudUrl();
 
-  document.getElementById('btn-cloud-status')?.addEventListener('click', () => {
+  // กู้คืนข้อมูลรายวันล่าสุดที่แสดงอยู่บนหน้าจอ (ตั้งแต่ 22 ธ.ค. เป็นต้นไป) ลงคลังประวัติอัตโนมัติหากยังไม่ถูกเก็บ
+  (function rescueCurrentDailyIntoHistory() {
+    const iso = thaiDateToIso(REPORT_STATE.dateShort || REPORT_STATE.dateFull);
+    const isSingle = REPORT_STATE.dateShort && !/[–-]/.test(REPORT_STATE.dateShort) && iso && iso > '2026-12-21';
+    if (isSingle) {
+      const exists = getDailyHistoryList().some(d => d.dateShort === REPORT_STATE.dateShort);
+      if (!exists) {
+        savePeriodState(REPORT_STATE);
+        renderAll();
+      }
+    }
+  })();
+
+  document.getElementById('btn-cloud-status')?.addEventListener('click', async () => {
     if (getCloudUrl()) {
-      syncFromCloud(false);
+      const localList = getDailyHistoryList();
+      if (localList.length > 0) await pushRecordsToCloud(localList);
+      await syncFromCloud(false);
     } else {
       openModal();
       document.getElementById('tab-btn-stats').click();
@@ -2244,9 +2260,13 @@ document.addEventListener('DOMContentLoaded', () => {
     await syncFromCloud(false);
   });
 
-  // Auto-sync from Google Sheets on page load if configured
+  // Auto-sync from Google Sheets on page load if configured (push local first, then pull)
   if (getCloudUrl()) {
-    syncFromCloud(true);
+    (async () => {
+      const localList = getDailyHistoryList();
+      if (localList.length > 0) await pushRecordsToCloud(localList);
+      await syncFromCloud(true);
+    })();
   }
 
 
@@ -2562,13 +2582,21 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast('รีเซ็ตฟอร์มเป็นข้อมูลตัวอย่าง 10 ธ.ค. 2569 แล้ว');
   });
 
-  document.getElementById('btn-apply-data').addEventListener('click', () => {
+  document.getElementById('btn-apply-data').addEventListener('click', async () => {
     collectDraftFromForms();
     REPORT_STATE = cloneState(DRAFT_STATE);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(REPORT_STATE)); } catch (e) {}
+    savePeriodState(REPORT_STATE);
     renderAll();
     closeModal();
-    showToast('อัปเดตหน้าสรุป 16:9 เรียบร้อยแล้ว');
+    const iso = thaiDateToIso(REPORT_STATE.dateShort || REPORT_STATE.dateFull);
+    const isSingleNew = REPORT_STATE.dateShort && !/[–-]/.test(REPORT_STATE.dateShort) && iso && iso > '2026-12-21';
+    if (isSingleNew && getCloudUrl()) {
+      showToast('บันทึกข้อมูลแล้ว กำลังซิงก์ขึ้น Google Sheets...');
+      const ok = await pushRecordsToCloud([REPORT_STATE]);
+      showToast(ok ? `บันทึกและซิงก์วันที่ ${REPORT_STATE.dateShort} ขึ้น Google Sheets เรียบร้อยแล้ว` : 'บันทึกในเครื่องแล้ว แต่ส่งขึ้น Google Sheets ไม่สำเร็จ');
+    } else {
+      showToast('บันทึกและอัปเดตหน้าสรุป 16:9 เรียบร้อยแล้ว');
+    }
   });
 
   // Export PNG / PDF / Print
